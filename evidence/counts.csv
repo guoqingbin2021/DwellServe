@@ -1,0 +1,3 @@
+phase,cases,pair,no_order,physical,generation,source_gain,source_harm,source_still_timely,source_still_late,source_changed_loss,source_changed_state,source_unconfirmed,recipient_gain,recipient_harm,recipient_still_timely,recipient_still_late,recipient_changed_loss,recipient_changed_state,recipient_unconfirmed
+legacy,50,4,3,1,1,17,2,12,17,1,0,1,5,0,24,20,0,0,1
+transfer,47,4,3,1,3,10,1,18,12,5,0,1,8,0,24,13,1,0,1

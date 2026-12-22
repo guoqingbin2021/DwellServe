@@ -1,0 +1,56 @@
+services:
+  w0:
+    build: .
+    command: ["node", "0"]
+  w1:
+    build: .
+    command: ["node", "1"]
+  w2:
+    build: .
+    command: ["node", "2"]
+  w3:
+    build: .
+    command: ["node", "3"]
+  w4:
+    build: .
+    command: ["node", "4"]
+  w5:
+    build: .
+    command: ["node", "5"]
+  w6:
+    build: .
+    command: ["node", "6"]
+  w7:
+    build: .
+    command: ["node", "7"]
+  w8:
+    build: .
+    command: ["node", "8"]
+  w9:
+    build: .
+    command: ["node", "9"]
+  w10:
+    build: .
+    command: ["node", "10"]
+  w11:
+    build: .
+    command: ["node", "11"]
+  w12:
+    build: .
+    command: ["node", "12"]
+  w13:
+    build: .
+    command: ["node", "13"]
+  w14:
+    build: .
+    command: ["node", "14"]
+  w15:
+    build: .
+    command: ["node", "15"]
+  coordinator:
+    build: .
+    depends_on: [w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15]
+    command: ["coordinate", "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15"]
+networks:
+  default:
+    internal: true

@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+*.log
+*.pem
+*.key
+.env
+.DS_Store
+analysis/*.png
+analysis/*.pdf
