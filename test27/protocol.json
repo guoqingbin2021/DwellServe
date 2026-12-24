@@ -1,0 +1,10 @@
+{
+  "created": "2026-12-23",
+  "purpose": "Revision follow-up. Neither the controller nor original deployment rule changes.",
+  "sample": "256 midpoint offsets across the original SWE-rebench split. Discard previously observed issues, exact duplicates and empty histories. Record failed fetches. No filtering by response quality or policy results.",
+  "panel": "Use every frozen date for the new issue bank, fresh sampling seed +7300000, arrivals at 4/8, 6/8, 8/8 by hash. Reused dates and forecast scores. No claim of independent site holdout. If new dates with sufficient availability exist beyond the earlier inventories, report separately.",
+  "arms": "Joint, Load, Joint-off, Load-off; compare risk-only offer ranking, shortest eligible prefix first, input-boundary only, all over Joint's shared receiver, safety and price rules at all three loads. Matched damage analysis on previously observed loads. Retain baseline failures.",
+  "resource": "On original panel use cumulative dispatched extra time caps per arrival of 1.20 and 2.00 seconds for both policies and both modes, retain original hard prepayment 3.068456 seconds, plus original unrestricted dispatch as third point. Include wasted launches, refuse service before overrun. Report unused headroom and distinguish estimated dispatch from hardware. No reinterpretation as equal realized work.",
+  "statistics": "All G and T, affected and all-cause distinct sessions including drain, event count, exposure, costs and queue. 30000 paired calendar draws seed 92704, 99% pointwise intervals. No search for a favorable condition or retuning.",
+  "hardware": "Prototype on two physical hosts when available. Run transport and contention locally first. Fixed workloads, actual process termination, decode gaps, verified continuation, receiver admission. No untested claims about controller integration."
+}

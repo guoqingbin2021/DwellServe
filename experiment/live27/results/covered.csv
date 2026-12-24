@@ -1,0 +1,4 @@
+prep,n,warm,median,extra_acks,cold
+input_or_more,20,20,0.47682039998,0,3
+none,4,0,2.4562204,0,0
+partial,12,5,1.1214102,8928,2

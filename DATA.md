@@ -1,12 +1,23 @@
-# Reading the records
+# Evidence and reuse
 
-- A job is one site, calendar day and seed. A policy run is one arm of a job. The same offered sessions and exogenous timing draws appear in each arm.
-- In the frozen comparison, **issues** denotes Tasks and **calendar** denotes Dates. These are new samples from previously used sources. They share a task bank. In development, **legacy** and **transfer** denote H1 and H2.
-- In pressure logs, **spread** is Load with proactive Retire. **keep** disables that action. **zero** is the Cost comparator, **reuse** is an earlier queue-deferring control, **lag** discards at any positive gap, **embargo** restricts standby reuse and **exchange** waits for a local shortfall. The paper specifies which comparison uses the earlier manager.
-- **N** counts offered sessions. **D** counts distinct sessions with at least one late failure-affected call, even if that call was late before failure. **A** counts distinct sessions with any late call. The scoring window uses call issue time. The all_D and all_A columns include drain calls.
-- **loss** and **within** count lost primaries and timely outcomes in the departure window. They can count multiple events per session. **onsite** is the sum of timely fractions over departures losing at least one primary. **T** is 100 times onsite divided by exposed_exits. Pool totals before dividing. The exit index is local to the ordered per-job records. Zero-loss exits are retained.
-- **gpu** is modeled protection and recovery in GPU hours. **network** is modeled charged traffic in decimal GB. **mean_mem** is the schedule-level standby percentage. **peak** is maximum reserved positions. **wait_sum** sums waiting time in seconds. **ttft_p99** is the within-schedule tail in seconds.
-- **actions** is a digest of one byte per retirement decision. **local** and **paid** in the frozen Retire row count reservations using released positions and the total number of these positions through drain. They are diagnostics available only for that arm. The zero placeholders in other arms are not measured rates. The **releases** column uses the scoring window. Docker action totals include drain.
-- **source** delays the donor release. **recipient** denies one allocation. A **gain** means timely in the original and late in the intervention, while **harm** means the reverse. **no_order** also requires the original allocation to disappear. **physical** additionally requires an observed shortfall satisfiable by the donor. Cases with changed losses or states remain in the table.
-- The bootstrap uses 30,000 draws paired across methods and sites within each sampled calendar date. Simultaneous intervals use the maximum standardized deviation across two panels and three endpoints. The projection in cost_mix uses expected totals. It is not another measured policy.
+## Task lengths
 
+The frozen replay uses [SWE-rebench leaderboard trajectories by Nebius](https://huggingface.co/datasets/nebius/SWE-rebench-leaderboard-trajectories), Python spring 2026 split, dataset revision recorded as ed7fa382d5a6bbdd1524a0fde184f76fc88982e8. The dataset card specifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This release transforms selected messages, tool results and assistant actions into lengths using the Qwen3-8B tokenizer, then replays capped turns with modeled resets and tool delays. It contains no original message text. The 24 selected row offsets, issue digests, path digests and original trajectory checksums are in [data.json](runtime/project/final_study/submission27/freeze27/data.json). The original acquisition script used the dataset viewer. A future viewer request can change if the upstream branch advances. Use the stored lengths and checksums for reproducibility.
+
+An early contiguous sample contained only two issues and was discarded before policy evaluation. The replay uses the fixed equally spaced sample, with no filtering by model outcomes. Tasks repeat across days and policies. The 37-date paired intervals are conditional on this bank. The two previous development banks are archived separately.
+
+## Worker availability
+
+[ACN-Data](https://ev.caltech.edu/dataset) and the [archived ACN exports](https://github.com/krishna2prakash/ev-charging-optimization/tree/3cfce697d6ed82b6e48987bc3202050e82d5bf4e/data/raw) supply JPL and Caltech visits. The [City of Palo Alto records](https://data.cityofpaloalto.org/dataviews/257812/electric-vehicle-charging-station-usage-july-2011-dec-2020/) supply the third site. These are proxies for worker presence. No data are available about the GPU or the exact notification process from these connections.
+
+The processed panel replaces visitor keys with within-day indices and supplies the historical profiles and forecast values needed by the policy. No cross-date join on a visitor key is required. Source dates and times can remain distinctive. Do not attempt reidentification. Original datasets remain subject to the respective suppliers' terms. Before posting the processed data publicly, confirm redistribution rights for each upstream source, including historical records in the legacy archive. No blanket license is supplied for upstream materials.
+
+## Local device measurements
+
+The [Qwen3-8B weights](https://huggingface.co/Qwen/Qwen3-8B) are external. The release contains device timing and comparison records. The first 18 local A40 pairs are in evidence/device. The packaged wrapper was rerun with device indices 1 and 2 under PyTorch 2.5.1+cu121 and safetensors 0.6.2. The additional 18 matches and timings are saved separately in evidence/device_reproduction. They are a reproducibility check, not additional cells in the primary hardware experiment.
+
+## Interpreting the diagnostics
+
+The loss breakdown separates timely events first. A late call whose initial wait and notification already exhaust the one-second budget is in no_slack. Among remaining late calls, unconfirmed means no confirmed prefix at loss. It does not imply that nothing was in flight or that preparing a prefix would have been sufficient.
+
+For each session with a window miss, first_solo counts first late calls whose modeled isolated prefill exceeds one second. Of the remainder, first_admit counts cases in which the initial admission wait plus modeled isolated prefill exceeds one second. first_fault counts cases associated with a loss after those two checks. These ordered descriptive categories do not establish causal effects. A complete set of recorded reasons remains available in the per-arm why object.

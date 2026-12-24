@@ -1,0 +1,39 @@
+{
+  "models": "Qwen3-8B BF16. Fixed-tile kernels, no quantization. Release metadata includes the tokenizer digest and installed versions. Device timer uses Python perf_counter with synchronization at the specified endpoints.",
+  "a40": {
+    "system": "Windows 11 Enterprise 10.0.26300",
+    "processor": "Intel Xeon Platinum 8458P",
+    "logical_cores": 32,
+    "memory_GiB_approx": 128,
+    "driver": "539.19",
+    "python": "3.12.4",
+    "device_memory_MiB": [
+      46068,
+      49140,
+      49140
+    ],
+    "roles": [
+      "terminated primary",
+      "receiver on loopback",
+      "isolated snapshot service"
+    ],
+    "coexistence": "CPU replay, two-card process runs and single-card residual checks overlapped. Devices used for these paths were separate. Other activity on the host was not controlled."
+  },
+  "a10": {
+    "system": "Ubuntu 22.04.5 LTS, Linux 5.15.0-190-generic",
+    "provider": "Alibaba Cloud",
+    "vcpus_each": 8,
+    "memory_GiB_nominal_each": 30,
+    "device_memory_MiB_each": 23028,
+    "driver": "580.126.09",
+    "python": "3.10.12",
+    "instances": 2,
+    "type": "ecs.gn7i-c8g1.2xlarge",
+    "link": "Private VPC TCP in the same availability zone. No emulated link cap. The provider's public Internet setting applies only to setup and management.",
+    "roles": [
+      "local coordinator plus primary CUDA process",
+      "receiver with local foreground on a separate VM"
+    ],
+    "failure": "Termination of the primary inference process. The source VM, coordinator and committed ID log stay up."
+  }
+}

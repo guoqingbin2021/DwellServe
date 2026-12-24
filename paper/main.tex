@@ -1,0 +1,544 @@
+% HPDC 2027 submission, ACM Proceedings Style (acmart, sigconf).
+% At most 11 pages excluding references.
+\documentclass[sigconf,anonymous]{acmart}
+
+%% ---- Conference information ----
+\setcopyright{none}
+\settopmatter{printfolios=true}
+\acmConference[HPDC '27]{The 36th ACM International Symposium on High-Performance Parallel and Distributed Computing}{June 7--10, 2027}{Atlanta, GA, USA}
+\acmBooktitle{The 36th ACM International Symposium on High-Performance Parallel and Distributed Computing (HPDC '27), June 7--10, 2027, Atlanta, GA, USA}
+\acmYear{2027}
+\acmDOI{}
+\acmISBN{}
+% Replace XXX with the paper number assigned by HotCRP.
+\acmSubmissionID{XXX}
+% Keep local file paths out of the PDF for dual-anonymous review.
+\ifdefined\pdfsuppressptexinfo\pdfsuppressptexinfo=-1\fi
+
+%% ---- Packages and macros ----
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\newcommand{\ds}{\textsc{DwellServe}}
+\newcommand{\joint}{\textsc{Joint}}
+\newcommand{\ld}{\textsc{Load}}
+% Rank colours for tables: best, second and third entry of a column.
+\definecolor{rkone}{HTML}{0A7D4F}
+\definecolor{rktwo}{HTML}{0B5FA5}
+\definecolor{rkthree}{HTML}{B3321E}
+\newcommand{\first}[1]{\textcolor{rkone}{\textbf{#1}}}
+\newcommand{\second}[1]{\textcolor{rktwo}{\textbf{#1}}}
+\newcommand{\third}[1]{\textcolor{rkthree}{\textbf{#1}}}
+\begin{document}
+\title[DwellServe: When Standby Computation Becomes Timely Recovery]{DwellServe: When Standby Computation Becomes Timely Recovery in Revocable GPU Pools\texorpdfstring{\\}{ }Paper Type: Regular}
+\author{Anonymous}
+\begin{abstract}
+An agent session keeps minutes of key--value state on one GPU. We study process-level worker revocation while the coordinator remains available and the network stays reachable. Losing a worker during a generation stalls the client until the state is rebuilt elsewhere. A standby copy on a second GPU is the obvious remedy, but it is built from spare capacity on a worker that serves its own sessions, and at the instant of loss it may be unfinished, released, inadmissible or too shallow. Existing recovery systems evaluate the recovered request and take a usable copy for granted. We show that standby computation turns into a timely recovery only through five conditions: a prefix must be finished, still resident, admissible and deep enough for the pause that is left, and the place that the recovered session borrows must be given back. \ds{} is a controller and measurement framework that prepares prefixes inside the decode steps of other sessions, pays for a block by the time it protects, hands lost sessions over as one-turn loans and returns the loan after the turn. We replay 81 site-days of worker availability with software-agent traces and timing profiles of Qwen3-8B on A40 GPUs. Across the stable load range and with 2.0\,s of standby work per arriving session, \ds{} resumes 45\% of the interrupted generations within one second, against 4\% for cold recovery and 14 points more than separate standby replay with the same work. With the 2.7\,s that its credits allow it resumes 71\%, lowers the sessions with a loss-affected late call by 65\% and lowers the pooled all-cause count over the stable range. The reduction is reproduced on held-out dates and a second task bank. Guest Return removes about nine tenths of receiver hold time in replay. Near saturation and under overload the all-cause count does not improve. The device study validates mixed-step cost, prepared-prefix recovery and staged handoff, while Guest Return remains a replay-validated mechanism. On three A40s a prepared prefix cuts the median pause after a process kill from 1.81 to 0.70\,s.
+\end{abstract}
+
+\ccsdesc[500]{Computer systems organization~Reliability}
+\ccsdesc[500]{Computer systems organization~Distributed architectures}
+\ccsdesc[300]{Computing methodologies~Distributed computing methodologies}
+\keywords{LLM inference, agent sessions, revocable GPUs, fault recovery, standby replay, KV cache}
+\maketitle
+
+\section{Introduction}
+\paragraph{Motivation.}
+Software agents hold long conversations with a model. Every call appends a tool result to the context and reuses the key--value (KV) state of everything before it, so a session of a few minutes ties thousands of KV positions to one GPU worker. On capacity that its owner can take back, such as preemptible instances~\cite{spot}, harvested resources~\cite{harvest} or GPUs lent between their owners' jobs, a worker can vanish with no usable warning. If it vanishes while a call is generating, the client stalls until another worker has recomputed the context. In our replay only 2--6\% of the generations interrupted this way resume within one second.
+
+The classic remedy is a copy. A second worker replays the committed tokens ahead of time, and after a loss it computes only the missing suffix. In a shared pool the copy has no dedicated backup to live on. It is built with capacity that other sessions leave unused, on a worker that serves its own sessions, and it competes with them for decode steps and KV memory.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/chain.pdf}
+\caption{From standby computation to fewer late sessions. A standby prefix helps the interrupted call only if C1--C4 hold at the instant of loss, and the pool only if the borrowed place is returned (C5). Bottom row: the mechanisms of \ds{}.}
+\Description{A chain of boxes from standby computation through five conditions, finished, resident, room, time and return, to timely recovery and fewer late sessions. Each condition has a failure exit below it and a DwellServe mechanism in the bottom row.}
+\label{fig:chain}
+\end{figure*}
+
+\paragraph{Limitation of state-of-art approaches.}
+Serving systems for preemptible capacity rely on a grace period or on spare replicas elsewhere~\cite{spot,skyserve}. Fault-tolerant inference systems~\cite{dejavu,ghost,concordia,lumen,pallas} replicate or checkpoint KV state and show that the recovered request resumes sooner. Their evaluations stop at the recovered request, which leaves two gaps in a shared pool without warning. First, a copy has value only if it is usable at the instant of loss, and nothing guarantees that. Second, a recovered session takes a place on its receiver, and no event-level metric shows what that costs the sessions already there. We met both gaps in our own first controller. At half load it raised the share of timely recoveries from 4\% to 48\%. In the same evaluation, at 75\% load, it left 65 more sessions with a late call than a weaker standby baseline.
+
+\paragraph{Key insights and contributions.}
+Standby computation becomes a recovered user only through a chain of conditions (Figure~\ref{fig:chain}). At the instant of loss a prefix must be \emph{finished} (C1) and still \emph{resident} on a live receiver (C2), the receiver must have \emph{room} to admit the session (C3), and the suffix must fit the \emph{time} that is left of the pause (C4). After the handoff the place that the session borrowed must be \emph{returned} (C5), or the receiver's own sessions wait for memory at their next calls. Each condition has a failure mode that can be counted and a mechanism that addresses it. We make four contributions.
+\begin{itemize}
+\item \textbf{Conversion conditions.} We formulate C1--C5, derive an event-wise deadline bound for C4 and a static admission rule for C3, and attribute every interrupted generation of a pool replay to the first condition that fails. Low load is limited by prefix depth and time, high load by residency and room.
+\item \textbf{The \ds{} controller.} \ds{} prepares prefixes in \emph{mixed decode steps} of the receiver, buys a block only for the output positions it is expected to protect, admits a lost session next to two residents as a one-turn loan, and keeps a staged handoff for the rare case in which two losses target one receiver. Load-first placement is the default because Joint placement has no reliable advantage.
+\item \textbf{Guest Return.} We identify the borrowed place as the reason why better recovery did not yield fewer late sessions. A recovered session that stays blocks the claim growth of the residents. Returning the place after the interrupted turn removes 88--94\% of this waiting time in replay at the loads where it matters. The device experiments do not exercise this mechanism.
+\item \textbf{Evaluation with stated limits.} Across the stable load range \ds{} raises timely recoveries by 41 points over cold recovery with 2.0\,s of standby work per arrival and by 66 points with its full credits. It lowers loss-affected and pooled all-cause late sessions in replay, with confirmation dates and a second task bank supporting the same direction. Below about two seconds of standby work and beyond the stable range the all-cause effect vanishes, and the device study does not validate Guest Return end to end.
+\end{itemize}
+
+\paragraph{Experimental methodology and artifact availability.}
+We replay 81 site-days of worker availability at six offered loads with an event-driven model of BF16 Qwen3-8B on A40 GPUs, same-engine baselines under two resource contracts and paired date-block statistics. Guest Return was added after a frozen first evaluation. We disclose this, split the dates into development and confirmation halves before running it, and repeat the comparison on a second task bank. Device experiments on A40 and A10 GPUs measure mixed steps, recovery after a process kill and a live controller. They do not exercise Guest Return. Code, processed inputs and measurements will be released upon acceptance.
+
+\paragraph{Limitations of the proposed approach.}
+Charging records stand in for GPU availability, and pool contention is simulated. The fault model is process-level worker revocation with a live coordinator and reachable network. One model is tested on devices, and the live controller runs on three GPUs. Staged promotion is validated there and is rarely needed at pool scale. No same-engine implementation of LUMEN or Pallas was available, so we compare against a controlled same-engine baseline ladder and do not claim superiority over those systems. Guest Return is validated on held-out replay dates and a second task bank, not on devices. All-cause lateness improves only inside the stable load range, and neither the frozen controllers nor \ds{} meets the deployment rule that we had fixed before the evaluation.
+
+\paragraph{Relevance to HPDC Community.}
+A shared accelerator pool has to schedule a service and its own recovery on the same devices. The paper gives a measurable account of when redundant computation on such a pool reaches the user, which applies to preemptible, harvested and volunteered GPU capacity alike.
+\section{Background and Problem Statement}
+\label{sec:background}
+
+\subsection{Sessions on a Revocable GPU Pool}
+\label{sec:model}
+A pool consists of GPU workers that hold the same model and a bounded number of key--value (KV) positions. An agent session alternates between model calls and tool executions. Every call appends its input to the session's context, so the KV state grows and every later call reuses it. Workers join and leave on their owners' schedule, without usable warning: the coordinator learns of a departure only after the worker process is gone, 271--295\,ms later in twelve measured process exits.
+
+\paragraph{Commit log and cold recovery.}
+A reliable coordinator keeps a commit log per session with the input tokens, the output token IDs already delivered to the client, and the context boundaries. After a loss it reissues this history on a live worker, which recomputes the KV state without rerunning tools or resampling delivered outputs: a \emph{cold recovery}. We assume a consistent log and one writer per session. Model loading, coordinator failure and the rollback of external side effects are out of scope.
+
+\paragraph{Standby computation and warm recovery.}
+A \emph{standby} is a prefix of a session's history that a second worker, the \emph{receiver}, has already processed and acknowledged in blocks of 128 positions. The receiver builds it with separate replay chunks, which occupy the GPU alone, or with \emph{mixed steps} that append up to 124 committed positions to a decode step of its own running generations. After a loss the receiver replays only the missing suffix, a \emph{warm recovery}. Only a contiguous acknowledged prefix of the current context counts, and a context reset invalidates it.
+
+\paragraph{Capacity.}
+Let $C=26{,}000$ be the KV positions of a worker and $F=12{,}512$ the largest claim of one session, a context of at most 12,000 positions plus 512 scratch positions. A worker admits at most two regular sessions, so that both can grow to $F$. Standby prefixes use the space that the residents do not claim and must yield when a resident grows.
+
+\subsection{Metrics}
+\label{sec:metrics}
+For call $j$ of session $s$ let $w_{sj}$ be the time from issue to first token and $z_{sj}$ the accumulated interruption during its generation. The call is \emph{late} if $w_{sj}+z_{sj}>L$ with $L=1$\,s. A long generation without a pause is on time.
+
+\paragraph{Event level.}
+Let $\mathcal G$ be the set of losses that hit a call during generation inside the measurement window, where no tool execution can hide the interruption. Our event-level measure $G$ is the percentage of these calls that still meet the deadline, $w_i+z_i\le L$.
+
+\paragraph{Session level.}
+Among $N$ offered sessions, $E$ lose a primary at least once, $D$ have a late call that was affected by a loss, and $A$ have a late call for any reason. $A$ is the all-cause measure: it also charges a policy for the sessions that its standby work delays. Each session counts once per measure. The difference $A-D$ counts the sessions whose late calls were all unaffected by a loss, so a policy can lower $D$ and still raise $A$. We also count the sessions that complete inside the window without any late call, $S_{\rm ok}$.
+
+\paragraph{Feasible calls.}
+Some prompts are long enough that their prefill alone exceeds $L$ on an idle GPU, so the session is late under every policy. In our workload 54--55\% of the sessions contain such a call. A call is \emph{feasible} if an idle worker serves it within $L$, and we report $A_{\rm f}$, the number of sessions with a late feasible call, next to $A$. $A_{\rm f}$ is a post hoc measure that leaves out the floor no scheduler can move.
+
+\paragraph{Problem statement.}
+Placing sessions on the workers that are least likely to leave reduces exposure but concentrates load: in an earlier executor with 57,342 sessions, risk-first placement lowered the sessions with a loss-affected late call from 781 to 547 against load-first placement and raised those with any late call from 4,015 to 4,253. The sessions that are still hit have to be recovered. Given per-arrival budgets of standby work, memory and traffic and no warning of departures, we decide which histories to prepare on which receivers and how to hand a lost session over, so that fewer sessions have a late call.
+\section{From Standby Computation to Timely Recovery}
+\label{sec:chain}
+This section states the conditions between standby computation and a recovered user (Figure~\ref{fig:chain}). Section~\ref{sec:design} derives the mechanisms of \ds{} from them, and Section~\ref{sec:results} measures each.
+
+\subsection{Four Conditions at the Instant of Loss}
+Let loss $i$ interrupt a generation with context length $c_i$. The call resumes on time only if four conditions hold at that instant.
+
+\begin{itemize}
+\item[\textbf{C1}] \textbf{Finished.} Some receiver has acknowledged a prefix $p_i>0$ of the current context. Work that is reserved, queued or in flight does not count.
+\item[\textbf{C2}] \textbf{Resident.} The prefix is still there. The receiver has not left together with the primary, and neither its own sessions nor the controller have released the space since the acknowledgment.
+\item[\textbf{C3}] \textbf{Room.} The receiver can admit the session next to its residents.
+\item[\textbf{C4}] \textbf{Time.} The receiver replays the suffix $c_i-p_i$ within the pause budget that is left.
+\end{itemize}
+
+The conditions are conjunctive, and load erodes each of them: standby work shares credits and decode steps with more sessions (C1), residents claim more space (C2, C3), and calls reach the loss with less slack (C4).
+
+\paragraph{A deadline bound for C4.}
+Let $w_i$ be the first-token wait that call $i$ had already spent and $\delta_i$ the notification delay of its loss. Even a receiver that holds the complete history must first learn of the loss, and every other pause is nonnegative, so event by event
+\begin{equation}
+ G\le U=\frac{100}{|\mathcal G|}\sum_{i\in\mathcal G}\mathbf 1\{w_i+\delta_i\le L\}.
+ \label{eq:ceiling}
+\end{equation}
+Faster suffix replay cannot close the gap $100-U$. The bound holds for one policy's losses, as another placement changes $\mathcal G$ and $w_i$.
+
+\paragraph{A capacity rule for C3.}
+A session that waits for a tool claims its context plus 512 scratch positions. A call claims in addition its new input and one turn of growth, at most $F$ in total. Let $r_1,\dots,r_m\le F$ be the claims on a worker. The controller grants a claim only if
+\begin{equation}
+ \sum_k r_k-\max_k r_k\le C-F .
+ \label{eq:fit}
+\end{equation}
+The largest claim can then grow to $F$ beside the others, and after its release the remaining claims total at most $C-F$, so an order exists in which every resident completes. Two residents always satisfy Eq.~\eqref{eq:fit}, because $F\le C-F$.
+
+% Architecture figure: placed here so that it floats to the top of the page on which Section 4 begins.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.8\textwidth]{figures/overview.pdf}
+\caption{Architecture of \ds{}. The coordinator logs committed IDs, places a primary (A) and builds a standby prefix on a receiver (B); a blocked copy (C) is fenced and retired. After A departs, B resumes the call if it has a slot (C3) and time (C4).}
+\Description{A block diagram in two rows. In normal service a coding agent feeds a commit log, a placement module assigns a primary worker A, and a standby manager builds a prefix on worker B and retires a blocked copy on worker C. In fault recovery the departure of A is detected, the coordinator locates B, checks for a slot and replays the suffix from the prefix, and the session resumes.}
+\label{fig:overview}
+\end{figure*}
+
+\subsection{The Fifth Condition: Returning the Borrowed Place}
+\label{sec:c5}
+New sessions are placed only on workers with fewer than two residents. A handoff is the one path to a third. An interrupted generation with a confirmed prefix may join two residents if Eq.~\eqref{eq:fit} holds for its turn-bounded claim, since a receiver that serves two sessions could otherwise never use the prefixes it holds. The frozen controller of our first evaluation already admitted such sessions. We call the session a \emph{guest} and its admission a one-turn loan.
+
+The loan is safe but not free. Eq.~\eqref{eq:fit} is checked when a claim is granted. When a resident issues its next call, its claim has to grow by the new input and a turn, and with three residents the rule can fail. The call then waits until another claim shrinks or leaves. This \emph{growth hold} hits the sessions that were on the receiver before the loss as well as the guest, and it can recur for the rest of the guest's stay, which lasts minutes.
+
+This cost is invisible at the event level. $G$ counts the interrupted call, which the loan rescues, and not the later calls of the receiver's sessions that pay for it. It appears in $A$ through $A-D$. Hence a fifth condition, now for the session-level outcome:
+
+\begin{itemize}
+\item[\textbf{C5}] \textbf{Return.} The place that the handoff borrowed is given back before the residents need it.
+\end{itemize}
+
+Without C5, better recovery produces more guests and more holds (Section~\ref{sec:return}).
+\section{\ds{} Design}
+\label{sec:design}
+\ds{} runs in the coordinator (Figure~\ref{fig:overview}). A \emph{protection pass} decides every second which histories to prepare, how deep and on which receiver (C1, C2, C4). A \emph{handoff} assigns lost sessions to receivers when a loss is reported and manages the place that each recovery borrows (C3, C5). The coordinator uses the commit log, the acknowledgments of the workers and a profiled timing model of the GPU. It has no access to future departures or to the length of a generation in progress.
+
+\subsection{Preparing a Prefix}
+\label{sec:coverage}
+\paragraph{How long a block protects.}
+A deeper prefix is worth preparing only for the part of the generation during which it keeps a recovery within budget. Let $c$ be the context length at the start of the generation, $n$ the number of outputs so far, $l$ the current standby prefix and $\tau$ the decode time per token. From the call's remaining slack we subtract a notification allowance and round down to 20\,ms. Let $K(p)$ be the furthest context position that the receiver is predicted to reach from prefix $p$ within this budget, with replay charged in 1,024-position blocks and the last block searched at a resolution of 128. If preparing $p$ takes $q_p$ including the receiver's queue, the output ages that become newly covered are
+\begin{equation}
+ b_p=\max\{K(l)-c,\ n+\lceil q_p/\tau\rceil\},\quad
+ e_p=\min\{B,\ K(p)-c\},
+\end{equation}
+with $B=3{,}000$ the output limit. If $b_p\ge e_p$ the work cannot create coverage in this turn. The generation may end before it reaches these ages. With $Y$ its final length, the expected number of covered positions is
+\begin{equation}
+ \mathbb E\big[(\min\{Y,e_p\}-b_p)_+\mid Y>n,x\big]
+ =\sum_{t=b_p}^{e_p-1}\Pr(Y>t\mid Y>n,x),
+ \label{eq:tail}
+\end{equation}
+because each position contributes exactly when the generation reaches it. The features $x$ are the input length, the previous output length and the turn index, and the tails are tabulated from two earlier task banks. Multiplying the sum by $\tau$ gives the protected time $V_p$, so a generation that is likely to end soon is not credited with protection for all 3,000 positions.
+
+\paragraph{Paying for useful work.}
+Let $\rho_i$ be the departure risk of session $i$'s primary divided by the mean risk of the occupied sources, and $w_p$ the quoted GPU time of the update. A first reservation needs $m_p=p-l+512$ positions and a refresh needs none. With a fraction $u$ of the issued work credits spent and $M$ of the pool allowance $M_{\max}$ reserved,
+\begin{align}
+ \lambda&=\min\{80,\ 2/\max(0.015,1-u)\},\quad
+ \mu=\max\{0,\ 2M/M_{\max}-1\},\nonumber\\
+ S_{ip}&=\rho_iV_p-\lambda w_p-\mu V_p\,m_p/(0.2C).
+ \label{eq:value}
+\end{align}
+Work becomes expensive when credits run out, and new space becomes expensive when the standby allowance fills. Offers with $S_{ip}\le0$ are dropped.
+
+\begin{algorithm}[t]
+\caption{One protection pass (every second)}
+\label{alg:offers}
+\begin{algorithmic}[1]
+\State Fence invalid reservations, reclaim unused space, update $\lambda,\mu$
+\For{each generating session $i$ with a live primary}
+  \For{each mode (mixed, separate) with a feasible receiver}
+    \State Rank receivers by contention, room and survival
+    \State Evaluate admissible depths $p$ on the preferred receiver
+    \State Discard offers with $b_p\ge e_p$ or $S_{ip}\le0$
+  \EndFor
+  \State Keep the offer with the largest $S_{ip}$, if any
+\EndFor
+\For{each kept offer in decreasing order of $S_{ip}/w_p$}
+  \State Recheck receiver, memory, time and credits
+  \State If feasible, reserve the space and debit before dispatch
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:offers} tests the deepest feasible prefix per mode and, when the allowance is scarce, shallower ones. Sessions that share a primary get different receivers where comparable ones exist, so that one exit rarely sends two recoveries to the same worker. The greedy order is a heuristic without a global guarantee, since updates are indivisible and share receivers.
+
+\paragraph{Mixed steps.}
+A mixed step appends up to 124 committed positions of the protected history to a decode step with one or two active generations. The positions are known tokens and need no sampling. \ds{} charges the whole increment of the step to the work credits and adds it to the clock of every generation on that worker. Section~\ref{sec:gpu} measures the increment at 55--73\% below a separate replay of the same positions. A receiver without a running generation uses separate chunks of up to 1,024 positions, and foreground prefills that can still meet their target run before any standby work.
+
+\subsection{Handing Off as a Loan}
+\label{sec:handoff}
+\paragraph{Matching at the loss window.}
+Losses that are reported together form a batch. For each lost session the coordinator computes the slack that is left, and for each live receiver with room the time to resume there: the receiver's queue plus the replay of the suffix, which starts at the confirmed prefix on the receiver that holds the standby and at zero elsewhere. Among the pairs that meet the slack, an assignment picks at most one session per receiver and maximizes first the number of timely recoveries, then the number of warm ones, then the earliest finish. Matched warm sessions are admitted before any cold reservation can evict their prefix. A warm session enters a receiver with two residents as a guest (Section~\ref{sec:c5}).
+
+\paragraph{Staged promotion.}
+When two lost sessions hold confirmed prefixes on the same receiver, the one-per-receiver match releases the second prefix, and that session recovers cold. \ds{} keeps such prefixes in a receiver-side \emph{staging ledger}. With $\sigma_k$ the remaining slack of candidate $k$, $\eta_k$ a conservative estimate of queue plus suffix replay and $a_k$ the increment of its claim over the resident prefix, the coordinator promotes after every completed chunk, on each receiver that runs fewer than two generations, the candidate with the largest $\sigma_k-\eta_k$ whose $a_k$ fits the free positions. A receiver departure, a memory reclaim or a new call of the session removes the entry. One promotion per round is exact for a single receiver, with no guarantee across rounds or receivers.
+
+\paragraph{Guest return.}
+The loan covers the interrupted turn. \ds{} ends it with three rules.
+\begin{itemize}
+\item[\textbf{R1}] When a guest finishes its interrupted turn, or at any later tick while it waits for a tool, and another worker has a free regular slot with no resident waiting for growth, the guest releases its place. Its history is rebuilt on that worker from the commit log while the tool runs.
+\item[\textbf{R2}] When the call of a resident cannot grow on a worker with an idle guest, the guest is released at once and recovers through the ordinary path.
+\item[\textbf{R3}] When the next call of the guest itself cannot grow, the guest leaves and that call recovers elsewhere with priority.
+\end{itemize}
+The interrupted turn always completes on the receiver, so the rules leave $G$ to the handoff and act only on what follows. A return costs one replay of the guest's context. If no slot is free anywhere, the guest stays: the rules never drop a session.
+
+\subsection{Placing Primaries}
+\label{sec:placement}
+Both placement rules exclude departing workers, the worker that holds the session's standby and workers with two residents. They prefer a worker whose predicted first-token delay meets the budget, then fewer residents. \ld{} breaks remaining ties by lower departure risk. \joint{} adds to this risk a price for the recovery options that the new resident would destroy: for every standby on the candidate worker, the chance that it loses its room when the new claim grows by one turn, weighted by the departure risk of its source. Section~\ref{sec:placementres} compares the two rules.
+\section{Experimental Methodology}
+\label{sec:method}
+\paragraph{Availability traces.}
+Public traces of GPU revocation with per-device timing are scarce. We take the join and leave times of workers from public electric-vehicle charging sessions at JPL, Caltech and Palo Alto~\cite{acn,mirror,palo}, one worker per connection, which gives diurnal arrivals and correlated departures. The evaluation uses 81 site-days (Caltech 24, JPL 30, Palo Alto 27) on 37 dates that no development step had seen. Two gradient-boosted models trained on records before July 2019 predict departures over five and twenty minutes. The controller sees only these forecasts, never the departures.
+
+\paragraph{Workload.}
+Sessions arrive from 16:00 to 17:00 as a Poisson process at $0.003849\,H$ sessions/s, where $H$ is the number of live workers at the start of each five-minute interval, and run until they finish. Each session replays the tokenized call sequence of a software-agent trajectory~\cite{sweagent,nebius,rebench}. The evaluation bank holds 24 issues with 1,313 calls from the Python split of SWE-rebench, sampled with replacement, and excludes every issue used in development. Section~\ref{sec:bank2} uses a second bank of 77 further issues. Tool executions take a lognormal time with median 3\,s, clipped to 0.5--120\,s. A call has at most 9,000 input and 3,000 output positions, and a context that would exceed 12,000 restarts from a 2,000-position summary.
+
+\paragraph{Offered load.}
+The nominal stream is the 100\% load. Hashing the session indices within each site-day keeps $k/8$ of the arrivals, so the six loads $k\in\{1,3,4,5,6,8\}$ are nested and every policy sees the same sessions, tool delays and worker exits at a given load. The loads were chosen before any outcome was compared. Without protection and with graceful exits, 62.5\% is the highest load at which the pool is stable: the median daily p99 admission wait is zero and 68 of 81 site-days keep at least 95\% of the waits within one second, against 23 site-days and a median p99 wait of 164\,s at 75\% and no site-day at 100\%. We call 12.5--62.5\% the \emph{stable range}, 75\% near saturation and 100\% overload.
+
+\paragraph{Execution model.}
+The replay is an event-driven simulation of BF16 Qwen3-8B~\cite{qwen} on 48\,GB A40 GPUs. Profiles measured on A40s give the time of isolated and concurrent prefill, of decode steps and of mixed steps as a function of prefix length. Mixed increments use the upper envelope of the measured medians plus 5\% and the transfer time of the IDs over 100\,Mb/s links. Separate preparation carries a slowdown of at least 15\%. Notification delays are drawn from the twelve measured process exits, and Section~\ref{sec:gpu} checks the model against devices.
+
+\paragraph{Resource contracts.}
+All protected policies share the same credits. Standby reservations may use at most 20\% of the pool's positions. Every arrival issues 3.07 GPU-seconds of work credit and 96.6\,MB of traffic credit, work granted in any 30\,s cannot exceed 12\% of the time of the live workers, and launched work is charged even if it becomes useless. Under these credits \ds{} dispatches 2.7\,s of standby work per arrival and separate standby 2.4\,s, because mixed steps find more opportunities. The main panel therefore adds a cap of 2.0 modeled seconds of \emph{dispatched} standby work per arrival, charging a separate chunk its duration and a mixed step its increment. Every protected policy exhausts the cap, so differences between them cannot come from extra GPU time, and \ds{} is tested with less work than its credits allow. We report both contracts, \emph{2.0\,s cap} and \emph{credits only}, and smaller budgets in Section~\ref{sec:budget}.
+
+\paragraph{Policies.}
+\emph{Cold} keeps no standby and recovers every lost session from the commit log. \emph{Separate} prepares standbys only with separate replay chunks, as a conventional warm standby does. \emph{Mixed} adds mixed steps and is the controller that we froze before the evaluation. \ds{} is Mixed with Guest Return, and \emph{Separate+R} is Separate with it. Each protected policy exists with \ld{} placement (suffix L) and with \joint{} placement (suffix J), and all share the commit log, forecasts, credits and handoff matching. Load-first is the default for the main claim. Joint is retained as a negative placement comparison because its difference from Load is not reliable. Staged promotion is evaluated on devices only (Section~\ref{sec:pilot}), because shared receivers are rare at pool scale: the replay contains one such group in 209 loss batches at 62.5\% load, none in 422 at 75\% and three in 639 at 100\%. \emph{Drain} is a reference without standby in which a departing worker finishes its residents, so no session is lost, at the price of worker time that a real revocation does not grant.
+
+\paragraph{Baselines and primary endpoint.}
+The same-engine ladder is Cold, Separate+R, Mixed, and \ds{}, with identical arrivals, worker exits, commit logs, receiver matching and resource contracts. Separate+R isolates the effect of mixed steps, while Mixed isolates the effect of Guest Return. We use the paired change in all-cause late sessions per offered session over the stable load range as the primary user-level endpoint. Timely recovery $G$, loss-affected lateness $D$, feasible lateness $A_{\rm f}$, completed sessions, foreground delay and receiver holds are secondary endpoints. LUMEN and Pallas are discussed qualitatively because their storage and replay contracts do not map to this executor; no cross-system performance claim is made.
+
+\paragraph{Protocol.}
+The policies without guest return were frozen before the 81 site-days were replayed, together with a deployment rule (Section~\ref{sec:placementres}). The archived records of that replay are part of the artifact, and our harness reproduces them bit for bit. Guest return is a post hoc addition that this replay motivated. To limit selection we split the 37 dates before running any policy with guest return: the 19 dates at even positions of the sorted list are \emph{development dates} (41 site-days), the other 18 are \emph{confirmation dates} (40 site-days). Rules R1--R3 were developed on the development dates at 50--75\% load, then frozen with code hashes together with one alternative, an admission gate (Section~\ref{sec:budget}). The confirmation dates, the remaining loads, the credits-only contract, the budget grid and the second task bank were run after this freeze.
+
+\paragraph{Statistics.}
+The statistical unit is the calendar date, which keeps the sites, loads and policies of a date together. We resample the 37 dates 30,000 times with replacement and report paired 99\% percentile intervals. Ratios such as $G$ are recomputed from resampled counts. The primary endpoint is the stable-range pooled change in $A$ per offered session. The remaining load-by-policy contrasts are secondary and pointwise, without adjustment for multiplicity. Intervals condition on the task bank and the timing model.
+\section{Results}
+\label{sec:results}
+We report the outcome at the three levels of Section~\ref{sec:metrics}, follow the interrupted generations through conditions C1--C4, measure the borrowed place (C5), and then vary the budget, the placement rule and the task bank.
+
+\subsection{Interrupted Calls, Affected Sessions, Late Sessions}
+\label{sec:mainres}
+Table~\ref{tab:main} lists $G$, $D$ and $A$ for every policy and load under the 2.0\,s cap. Table~\ref{tab:ladder} gives the same-engine baseline ladder on the primary stable-load endpoint. Table~\ref{tab:diff} sums the paired differences of \ds{} against Cold over the stable range, and Figure~\ref{fig:sweep} shows them over the load.
+
+\begin{table*}[t]
+\centering
+\caption{Replay of 81 site-days under the 2.0\,s cap. $G$: interrupted generations resumed within one second (\%). $D$, $A$: sessions with a loss-affected and with any late call. Green, blue, red: best, second, third per column. Drain needs warning.}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{12.5\% ($N{=}3{,}019$)} & \multicolumn{3}{c}{37.5\% ($N{=}9{,}051$)} & \multicolumn{3}{c}{50\% ($N{=}12{,}084$)} & \multicolumn{3}{c}{62.5\% ($N{=}15{,}081$)} & \multicolumn{3}{c}{75\% ($N{=}18{,}103$)} & \multicolumn{3}{c}{100\% ($N{=}24{,}124$)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}\cmidrule(lr){14-16}\cmidrule(lr){17-19}
+Policy & $G$ & $D$ & $A$ & $G$ & $D$ & $A$ & $G$ & $D$ & $A$ & $G$ & $D$ & $A$ & $G$ & $D$ & $A$ & $G$ & $D$ & $A$\\
+\midrule
+Cold & 5.9 & 41 & 1,655 & 5.3 & 346 & 5,005 & 4.0 & 514 & 6,768 & 3.8 & 676 & 8,756 & 1.8 & 954 & 11,922 & 2.2 & 1,224 & \first{18,547}\\
+\addlinespace[1pt]
+Separate-L & 29.0 & 32 & 1,652 & 32.1 & 246 & 4,950 & 36.0 & 356 & 6,720 & 28.0 & 544 & 8,747 & 23.0 & 752 & \third{11,912} & 20.1 & 1,058 & 18,695\\
+Separate-J & 29.0 & 32 & 1,652 & 32.7 & 252 & 4,933 & 34.1 & 375 & 6,736 & 31.7 & 499 & 8,743 & 23.1 & 765 & 11,966 & 19.7 & 1,027 & 18,682\\
+\addlinespace[1pt]
+Separate+R-L & 29.0 & 32 & 1,652 & 30.9 & 253 & 4,950 & 34.7 & 361 & 6,711 & 27.8 & 543 & 8,727 & 22.7 & 770 & \second{11,894} & 22.8 & 1,032 & 18,633\\
+Separate+R-J & 29.0 & 32 & 1,652 & 33.3 & 252 & 4,926 & 35.8 & 363 & 6,721 & 30.9 & 500 & 8,718 & 24.1 & 767 & 11,944 & 19.9 & 1,043 & \second{18,581}\\
+\addlinespace[1pt]
+Mixed-L & 33.3 & \first{29} & \first{1,650} & \third{46.7} & \third{199} & \third{4,921} & \first{47.7} & \third{299} & \second{6,675} & \first{43.3} & \first{406} & \third{8,712} & \second{31.8} & \third{692} & 11,977 & \first{32.2} & \first{917} & 18,660\\
+Mixed-J & \first{38.2} & 30 & 1,652 & \second{48.7} & \first{183} & \second{4,918} & 46.0 & 300 & 6,692 & \third{42.8} & \third{436} & 8,716 & 30.1 & \first{690} & 11,962 & \third{29.9} & \third{940} & 18,631\\
+\addlinespace[1pt]
+\ds{}-L & 33.3 & \first{29} & \first{1,650} & 46.2 & 201 & 4,922 & \second{47.3} & \first{296} & \first{6,661} & \second{43.2} & 438 & \first{8,696} & \first{32.8} & \second{691} & 11,929 & \second{32.0} & \second{929} & 18,636\\
+\ds{}-J & \first{38.2} & 30 & 1,652 & \first{49.7} & \first{183} & \first{4,910} & \second{47.3} & \second{298} & \third{6,685} & 42.5 & \second{435} & \second{8,708} & \third{31.2} & 702 & \first{11,881} & 28.6 & 969 & \third{18,621}\\
+\midrule
+\textit{Drain (reference)} & -- & 0 & 1,635 & -- & 0 & 4,823 & -- & 0 & 6,507 & -- & 0 & 8,305 & -- & 0 & 10,933 & -- & 0 & 17,756\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Paired differences of \ds{} from Cold over the stable loads: 12.5--62.5\% on the evaluation bank (39,235 sessions), 37.5--62.5\% on the second (35,928). Brackets: 99\% date-block intervals, bold if they exclude zero. $A_{\rm f}$, $S_{\rm ok}$: Section~\ref{sec:metrics}.}
+\label{tab:diff}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrrrrr@{}}
+\toprule
+Task bank, standby work & Dates & Policy & $\Delta G$ (points) & $\Delta D$ & $\Delta A$ & $\Delta A_{\rm f}$ & $\Delta S_{\rm ok}$\\
+\midrule
+Evaluation, 2.0\,s cap & all & \ds{}-L & \textbf{+40.8 [+35.5, +46.4]} & \textbf{\(-\)613 [\(-\)759, \(-\)477]} & \textbf{\(-\)255 [\(-\)352, \(-\)155]} & \textbf{\(-\)617 [\(-\)843, \(-\)430]} & \textbf{+207 [+124, +295]}\\
+ &  & \ds{}-J & \textbf{+41.3 [+37.0, +46.1]} & \textbf{\(-\)631 [\(-\)781, \(-\)494]} & \textbf{\(-\)229 [\(-\)334, \(-\)116]} & \textbf{\(-\)527 [\(-\)740, \(-\)318]} & \textbf{+191 [+80, +299]}\\
+ & confirmation & \ds{}-L & \textbf{+39.8 [+31.7, +49.4]} & \textbf{\(-\)282 [\(-\)379, \(-\)192]} & \textbf{\(-\)125 [\(-\)183, \(-\)56]} & \textbf{\(-\)315 [\(-\)441, \(-\)203]} & \textbf{+96 [+36, +155]}\\
+ &  & \ds{}-J & \textbf{+41.4 [+34.8, +50.3]} & \textbf{\(-\)284 [\(-\)370, \(-\)204]} & \(-\)68 [\(-\)142, +16] & \textbf{\(-\)234 [\(-\)412, \(-\)59]} & +57 [\(-\)33, +144]\\
+\addlinespace[2pt]
+Evaluation, credits only & all & \ds{}-L & \textbf{+66.4 [+62.5, +70.5]} & \textbf{\(-\)1,018 [\(-\)1,233, \(-\)817]} & \textbf{\(-\)400 [\(-\)517, \(-\)291]} & \textbf{\(-\)1,024 [\(-\)1,292, \(-\)782]} & \textbf{+345 [+247, +452]}\\
+ &  & \ds{}-J & \textbf{+66.6 [+62.3, +71.2]} & \textbf{\(-\)1,012 [\(-\)1,228, \(-\)812]} & \textbf{\(-\)445 [\(-\)547, \(-\)347]} & \textbf{\(-\)1,020 [\(-\)1,297, \(-\)762]} & \textbf{+368 [+276, +469]}\\
+ & confirmation & \ds{}-L & \textbf{+65.4 [+59.3, +72.6]} & \textbf{\(-\)472 [\(-\)621, \(-\)340]} & \textbf{\(-\)169 [\(-\)242, \(-\)97]} & \textbf{\(-\)487 [\(-\)652, \(-\)335]} & \textbf{+148 [+88, +215]}\\
+ &  & \ds{}-J & \textbf{+66.5 [+60.2, +74.1]} & \textbf{\(-\)469 [\(-\)604, \(-\)345]} & \textbf{\(-\)211 [\(-\)287, \(-\)139]} & \textbf{\(-\)514 [\(-\)707, \(-\)323]} & \textbf{+166 [+101, +244]}\\
+\addlinespace[2pt]
+Second, 2.0\,s cap & all & \ds{}-L & \textbf{+42.8 [+38.1, +48.0]} & \textbf{\(-\)537 [\(-\)668, \(-\)415]} & \textbf{\(-\)281 [\(-\)392, \(-\)176]} & \textbf{\(-\)457 [\(-\)645, \(-\)279]} & \textbf{+274 [+177, +379]}\\
+ &  & \ds{}-J & \textbf{+39.8 [+35.8, +44.5]} & \textbf{\(-\)494 [\(-\)604, \(-\)386]} & \textbf{\(-\)271 [\(-\)388, \(-\)153]} & \textbf{\(-\)408 [\(-\)584, \(-\)239]} & \textbf{+275 [+172, +382]}\\
+\addlinespace[2pt]
+Second, credits only & all & \ds{}-L & \textbf{+69.3 [+65.1, +73.8]} & \textbf{\(-\)886 [\(-\)1,057, \(-\)720]} & \textbf{\(-\)413 [\(-\)545, \(-\)289]} & \textbf{\(-\)889 [\(-\)1,123, \(-\)671]} & \textbf{+370 [+259, +488]}\\
+ &  & \ds{}-J & \textbf{+71.8 [+68.1, +75.4]} & \textbf{\(-\)901 [\(-\)1,085, \(-\)728]} & \textbf{\(-\)427 [\(-\)542, \(-\)318]} & \textbf{\(-\)818 [\(-\)1,036, \(-\)616]} & \textbf{+396 [+291, +507]}\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Same-engine baseline ladder over the stable loads with load-first placement. Counts pool 12.5--62.5\% loads. $G$ is the pooled share of interrupted generations that resume within one second. $D$ and $A$ are session counts. Holds count receiver growth waits longer than one second. $\Delta A$ is against Cold.}
+\label{tab:ladder}
+\footnotesize
+\begin{tabular}{lrrrrr}
+\toprule
+Policy & $G$ (\%) & $D$ & $A$ & Holds & $\Delta A$\\
+\midrule
+Cold & 4.2 & 1,577 & 22,184 & 0 & --\\
+Separate+R-L & 30.8 & 1,189 & 22,040 & 293 & $-144$\\
+Mixed-L & 45.3 & 933 & 21,958 & 339 & $-226$\\
+\ds{}-L, 2.0\,s & 45.0 & 964 & 21,929 & 41 & $-255$\\
+\ds{}-L, credits & 70.7 & 559 & 21,784 & 56 & $-400$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.94\textwidth]{figures/sweep.pdf}
+\caption{Load sweep under the 2.0\,s cap, with the deadline bound $U$ of \ds{}-L in (a), the least-squares line in (b) and paired differences against Cold in (c). Bands and bars are 99\% intervals; shaded loads lie beyond the stable range.}
+\Description{Three charts. A line chart of the share of timely interrupted generations over offered load for cold recovery, separate standby and DwellServe, with DwellServe highest. A scatter plot of loss-affected late sessions per date under cold recovery against DwellServe, with nearly all points below the parity line and a fitted line of slope 0.74. A line chart of the change in all-cause late sessions against cold recovery, negative in the stable range and around zero or positive beyond it.}
+\label{fig:sweep}
+\end{figure*}
+
+\paragraph{Event level.}
+Without standby, 2--6\% of the interrupted generations resume within the deadline. Under the cap \ds{} resumes 42--50\% of them between 37.5\% and 62.5\% load and 29--33\% beyond the stable range. Summed over the stable range it resumes 45.0\% against 4.2\%, a gain of 40.8 points with load-first placement and 41.3 with \joint{}. For the same 2.0\,s of work, mixed steps acknowledge 2.3--2.8 times as many standby positions per session as separate chunks, and \ds{}-L gains 14.2 points over Separate+R-L ($[9.5,18.9]$). The deadline bound $U$ stays between 91\% and 96\%, so late first tokens explain little of the missing half, which Section~\ref{sec:chainres} decomposes.
+
+\paragraph{Affected sessions.}
+From 37.5\% load upwards \ds{} lowers $D$ with intervals that exclude zero: by 39\% over the stable range (1,577 to 964 sessions for \ds{}-L), by 26--28\% at 75\% and by 21--24\% at 100\%. A few bad days do not carry the gain. Of the 222 pairs of date and load in Figure~\ref{fig:sweep}b, \ds{}-L has fewer affected sessions than Cold in 189 and more in four, and the fitted slope is 0.74 ($[0.70,0.78]$).
+
+\paragraph{All-cause late sessions.}
+More than half of all sessions are late under every policy, because 54--55\% contain a call whose prefill alone takes longer than a second. $A$ therefore moves by small fractions, and we read it with $A_{\rm f}$ and $S_{\rm ok}$. In the stable range \ds{}-L lowers $A$ by 255 sessions, lowers the sessions with a late feasible call by 617 of 3,692 (16.7\%) and raises the sessions that complete without a late call by 207. \ds{}-J is close. Per load, the reduction of $A$ excludes zero at 37.5\% and 50\% for both placements (Figure~\ref{fig:sweep}c). At 62.5\% it is 60 sessions for \ds{}-L with an interval of $[-114,-1]$, whose upper end reaches zero with one million draws. We count this load as borderline, and \ds{}-J is not significant there. At 12.5\% only 41 sessions have a loss-affected late call under Cold, so $A$ can hardly move. We therefore treat 37.5--62.5\% as the main stable-load evidence and retain 12.5\% as a low-exposure sensitivity point. Drain loses no session and marks what losses cost in total, 914 late sessions in the stable range. \ds{}-L removes 28\% of that without any warning.
+
+\paragraph{With the credits alone.}
+The cap withholds a quarter of the standby work that \ds{} dispatches when only the credits limit it. Without the cap it dispatches 2.7\,s per arrival and resumes 71\% of the interrupted generations in the stable range. $D$ falls by 65\% (1,577 to 559 for \ds{}-L), $A$ by 400 and 445 sessions and $A_{\rm f}$ by 28\% (Table~\ref{tab:diff}). The reduction of $A$ now excludes zero at each of the four stable loads for both placements, including 12.5\% ($-15$, $[-23,-7]$) and 62.5\% ($-91$, $[-151,-33]$ and $-134$, $[-186,-82]$). \ds{}-L recovers 44\% and \ds{}-J 49\% of the 914 sessions that graceful exits would save.
+
+\paragraph{Beyond the stable range.}
+At 75\% load 19\% of the sessions wait more than a second for admission even without standby work. There \ds{} still lowers $D$ by 252--263 sessions under the cap and by 390--434 with the credits alone, but $A$ does not move: $+7$ ($[-81,94]$) and $-41$ ($[-128,50]$) under the cap, $-63$ ($[-147,19]$) and $-61$ ($[-156,36]$) with the credits. At 100\%, where 44\% of the sessions wait for admission, the point estimates are positive under both contracts ($+89$ and $+74$, $+57$ and $+29$) with intervals that span zero. Standby work in a saturated pool competes with admission, and we claim no all-cause benefit there.
+
+\paragraph{Cost.}
+Under the cap 89--96\% of the positions that \ds{} acknowledges come from mixed steps, which delay the generations that carry them by 1.5--2.4\,s per session in total. In the stable range the mean time in service grows by 1.96\,s on 623\,s under the cap ($[1.87,2.05]$) and by 2.64\,s with the credits alone. This is 0.3--0.4\% of the mean time in service, and it falls on every generation whose decode steps carry standby positions, whether or not its own session is ever interrupted by a loss. For \ds{}-L under either contract, 28 of 33,195 sessions fewer complete inside the window and 38 more wait longer than a second for admission, against 621 under Cold. The mean admission wait does not change under either contract ($-0.03$\,s, $[-0.30,0.12]$, under the cap and $-0.001$\,s, $[-0.25,0.13]$, with the credits alone).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.94\textwidth]{figures/chaindata.pdf}
+\caption{Interrupted generations by condition, 2.0\,s cap. (a) Share under \ds{}-L that passes each condition in turn, from time left (bound $U$) to a timely resume. (b) First failing condition for Separate+R-L (S, light) and \ds{}-L (D).}
+\Description{A three-dimensional surface over five conditions and six loads. It falls from the deadline bound above ninety percent to timely warm resumes between thirty and forty-six percent, and the drop between finished and admitted grows with load. A stacked bar chart compares separate standby and DwellServe by the first failing condition: DwellServe has a larger timely segment and a smaller segment without a finished prefix at every load.}
+\label{fig:chaindata}
+\end{figure*}
+
+\subsection{Where the Chain Breaks}
+\label{sec:chainres}
+Every interrupted generation was logged at the instant of loss with its standby state, the reason for which a missing standby had been released, and its outcome (Figure~\ref{fig:chaindata}). The numbers below are for \ds{}-L under the cap.
+
+\paragraph{The binding condition moves with load.}
+At 62.5\% load, 576 of the 618 interrupted generations (93.2\%) have time left after their first-token wait and the notification. C1 fails for 142 (23\%): 18 never received a standby, 56 lost it at a context restart and had no new one, and 68 hold a standby whose prefix is not confirmed. C2 fails for 88 (14\%), whose standby was released before the loss, mostly for the claim of a primary (36) or by the protection pass in favor of another session (50). Of the 388 generations with a live prefix, 62 are not admitted (C3) and 71 are admitted but late (C4). The remaining 255 (41.3\%) resume in time, and twelve more do so without a warm handoff, which gives $G=43.2\%$.
+
+Along the load axis C1 stays between 23\% and 29\% from 37.5\% load upwards, and the other conditions trade places. At 37.5\% load C2 and C3 together stop 3\% of the generations and C4 stops 28\%: 92 admitted sessions replay a suffix that is too long for the pause that is left. At 100\% C4 stops 1\%, C2 28\% and C3 16\%. Low load is limited by depth and time, high load by residency and room.
+
+\paragraph{What mixed steps change.}
+Mixed steps act on C1. At 62.5\% load, 40\% of the interrupted generations have no finished prefix under Separate+R-L, against 23\% under \ds{}-L, and 125 never received a standby, against 18. Among the sessions with a live prefix the two policies are admitted at similar rates (88\% and 84\%), and both lose between a fifth and a quarter of the admitted ones to C4.
+
+\subsection{The Cost of a Borrowed Place}
+\label{sec:return}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.94\textwidth]{figures/return.pdf}
+\caption{Borrowed places under the 2.0\,s cap. (a) Growth holds longer than one second; Cold never holds. (b) Outcome of the guests under \ds{}-L (L) and \ds{}-J (J). (c) Paired effect of guest return on $A_{\rm f}$, 99\% intervals.}
+\Description{Three charts over offered load. Growth holds rise steeply with load for the mixed policies without guest return and stay low with guest return; an inset enlarges the lower range. A stacked bar chart shows that most guests return after their turn or are evicted for a resident. The third chart shows negative paired differences in sessions with a late feasible call at high load.}
+\label{fig:return}
+\end{figure*}
+
+\paragraph{Holds exist only with warm recovery.}
+Cold recovery places a lost session on a worker with a free regular slot, so no worker ever has three residents and no call waits for claim growth. With the frozen controller, calls wait behind a guest 356 times at 62.5\% load, 295 times for more than a second and for 5,699\,s in total (Figure~\ref{fig:return}a). The count grows to 892 at 75\% and 2,337 at 100\%. Separate-L holds 63--78\% as often from 62.5\% load upwards, so the effect comes from the warm handoff and not from mixed steps. This is condition C5 failing, and it explains why the frozen controller's event-level gains did not carry over: at 75\% load Mixed-L has 65 more late sessions than Separate-L ($[5,123]$) although it resumes 8.7 points more interrupted generations.
+
+\paragraph{Guest return.}
+With rules R1--R3, 62 sessions become guests at 62.5\% load under \ds{}-L. Thirty-six return after their turn (R1), 16 are evicted when a resident needs the space (R2), three leave at their own next call (R3) and seven stay because no slot is free (Figure~\ref{fig:return}b). From 62.5\% load upwards the time that calls spend in holds falls by 88--94\% for both placements. $G$ does not change ($-0.3$ points in the stable range, $[-1.8,1.4]$), since the interrupted turn completes on the receiver. The sessions with a late feasible call fall where holds were frequent (Figure~\ref{fig:return}c): by 121 at 75\% ($[-232,-25]$) and 140 at 100\% for load-first placement, and by 214 at 75\% for \joint{}. Under the cap the all-cause count moves in the same direction but mostly inside its interval, by $-29$ in the stable range ($[-61,2]$) and $-48$ at 75\% ($[-114,15]$) for \ds{}-L.
+
+\paragraph{More standby work, more guests.}
+With the credits alone the handoffs are more frequent and so are the guests. The frozen controllers then hold calls for more than a second 504 (L) and 721 (J) times in the stable range and 2,576 and 2,933 times at 100\% load, where both end up with significantly more late sessions than Cold ($+134$, $[16,262]$ and $+163$, $[42,286]$). Guest return removes 84--89\% of these holds. It lowers $A$ by 70 ($[-117,-24]$) and 109 ($[-166,-61]$) sessions in the stable range, by 105 at 75\% for load-first placement ($[-165,-43]$) and by 134 at 100\% for \joint{} ($[-225,-43]$). No significant excess over Cold remains at 100\%.
+
+\paragraph{What remains at 75\% load.}
+With guest return on both sides, the difference between mixed and separate standby at 75\% load under the cap shrinks from $+65$ to $+35$ sessions ($[-48,119]$). The question is not closed: on the confirmation dates alone the difference is $+52$ ($[2,103]$). Over all dates \ds{}-L leaves 78 more sessions waiting for admission than Separate+R-L ($[-4,161]$), which points to the decode time that mixed steps take from arrivals near saturation. In the stable range the comparison favors mixed steps by 111 late sessions ($[-196,-17]$). Guest return also has one side effect that we cannot explain. At 62.5\% load under the cap it raises $D$ by 32 sessions for \ds{}-L ($[5,62]$), although only seven of the 112 newly affected sessions were guests.
+
+\paragraph{Validation boundary.}
+Guest Return is a replay-validated repair. Its hold-time reduction and user-level changes are measured on held-out dates and a second task bank, but the device controller experiments do not execute rules R1--R3. The A40 and A10 results therefore support mixed-step cost and prepared-prefix recovery, not end-to-end hardware validation of Guest Return.
+
+\paragraph{Confirmation dates.}
+R1--R3 were developed on 19 of the 37 dates, and the other 18 were run once afterwards. On those 18 dates the holds longer than a second fall as on the others, in the stable range from 181 to 14 for \ds{}-L under the cap and from 261 to 29 with the credits alone. With the credits alone the effect of the return on $A_{\rm f}$ excludes zero on the confirmation dates for both placements, in the stable range ($-85$ and $-94$) and at 75\% load ($-117$ and $-138$). Under the cap it does so only at 75\% ($-73$ and $-67$), where holds are frequent. Table~\ref{tab:diff} gives the comparison with Cold on these dates. Every difference excludes zero except $A$ and $S_{\rm ok}$ for \ds{}-J under the cap. Guest return is thus a repair whose mechanism is confirmed and whose size grows with the number of guests.
+
+\subsection{Budget, Admission Gate and Placement}
+\label{sec:budget}
+\begin{figure}[t]
+\centering
+\includegraphics[width=.94\columnwidth]{figures/budget.pdf}
+\caption{\ds{}-L under four budgets of standby work. Stars in (b): the 99\% interval against Cold excludes zero (the borderline cell at 2.0\,s and 62.5\% is unstarred).}
+\Description{Two heat maps over five loads and four budgets of standby work. The timely share grows from below ten percent at 0.6 seconds to between 47 and 79 percent with the credits alone. The change in all-cause late sessions is significantly negative only for the two largest budgets at loads up to 62.5 percent and turns positive at 100 percent load.}
+\label{fig:budget}
+\end{figure}
+
+\paragraph{Budget.}
+Figure~\ref{fig:budget} repeats the replay of \ds{}-L with caps of 0.6 and 1.2\,s. The grid was declared before it was run. $G$ grows with the budget at every load, from 7--11\% at 0.6\,s to 47--79\% with the credits alone, and the all-cause gain follows with a threshold. At 0.6 and 1.2\,s no interval of $A$ excludes zero, although 1.2\,s already lowers $D$ at every load. At 2.0\,s the gain is significant up to 50\% load and with the credits up to 62.5\%. No budget helps at 100\%. Standby work below about two seconds per arrival buys recovered calls and no measurable all-cause gain.
+
+\paragraph{Admission gate.}
+The alternative that we froze together with guest return suspends standby purchases while a new session waits for a slot. It changes nothing in the stable range ($-17$ sessions, $[-61,23]$, for load-first placement), and at 75\% and 100\% load it gives up 11 and 24 points of $G$ and 79 and 266 sessions of $D$ without a reliable gain in $A$ ($-36$, $[-97,26]$ and $-25$, $[-140,102]$). We keep it out of \ds{}.
+
+\paragraph{Placement.}
+\label{sec:placementres}
+The two placement rules do not differ reliably at any load. In the stable range \ds{}-J differs from \ds{}-L by $+26$ late sessions under the cap ($[-54,112]$) and by $-45$ with the credits alone ($[-111,20]$), and by less than one point of $G$ in both. The frozen evaluation had fixed a deployment rule: adopt a policy only if it resumes more than 60\% of the interrupted generations at 50\% and at 100\% load under the credits, without more late sessions than its reference. Neither frozen controller passed, nor does \ds{}: it resumes 73--75\% at 50\% load and 47--48\% at 100\%. Load-first placement stays the default, being simpler.
+
+\subsection{A Second Task Bank}
+\label{sec:bank2}
+The results so far condition on 24 issues. A second bank holds 77 issues that no earlier step had used, with its own session sampling on the same site-days, and only the frozen controllers had been run on it before the design freeze. We replayed Cold, Mixed and \ds{} on it at 37.5--100\% load under both contracts, 77,822 session replays per policy.
+
+The last rows of Table~\ref{tab:diff} repeat the picture of the evaluation bank. Between 37.5\% and 62.5\% load \ds{}-L resumes 47\% of the interrupted generations under the cap and 74\% with the credits alone, against 4.5\% for Cold. $D$ falls by 42\% and 69\%, and $A$ by 281 and 413 sessions. Each of the three loads is significant on its own for both placements and both contracts, including 62.5\% under the cap ($-97$, $[-158,-39]$ and $-122$, $[-186,-59]$), and so is each half of the dates. At 75\% load the reduction of $A$ is significant with the credits alone ($-109$, $[-177,-39]$ and $-137$, $[-203,-72]$) and not under the cap. At 100\% $A$ does not move, and with the credits alone the sessions with a late feasible call increase ($+167$, $[26,310]$ and $+178$, $[38,320]$).
+
+Guest return removes 76--88\% of the holds longer than a second, over this range and at each higher load. Its effect on $A$ is significant for \joint{} placement with the credits alone ($-37$, $[-68,-10]$) and for load-first placement under the cap ($-26$, $[-53,-4]$), and not otherwise. One cell goes the other way: at 50\% load under the cap \ds{}-J has 11 more late sessions than Mixed-J ($[1,26]$).
+\section{Device and Control-Plane Validation}
+\label{sec:gpu}
+The replay models GPU time. This section checks three things on real GPUs with BF16 Qwen3-8B: the cost of mixed steps, the benefit of a prepared prefix when a process is killed under foreground load, and the handoff of a live controller. Guest Return needs a free slot on another worker and is not exercised on devices, so this section does not establish an end-to-end hardware result for that mechanism. A last test removes a whole fault domain in a control-plane emulation.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.94\textwidth]{figures/device.pdf}
+\caption{Measurements on A40 GPUs. (a) GPU time to prepare a prefix: separate chunks and increment of mixed steps. (b) Pause of the same call on a cold and on a prepared receiver. (c) Timely recoveries by acknowledged coverage at the kill.}
+\Description{A grouped bar chart in which the increment of mixed steps is 55 to 73 percent below the separate rebuild. A scatter plot of 36 paired pauses in which all points with a prefix covering the input lie below one second. A bar chart with 20 of 20 timely recoveries when the prefix covers the input, 5 of 12 with a partial prefix and none without acknowledgment.}
+\label{fig:live}
+\end{figure*}
+
+\subsection{Cost of Mixed Steps}
+We time 17, 34 or 67 decode steps with one or two generating streams on an A40, with and without 124 standby positions per step, and then rebuild the same history with separate chunks. Over three trials per cell in alternating order, the median increment of the mixed steps is 55.2--73.4\% below the median time of the separate rebuild (Figure~\ref{fig:live}a). Across 1,091 paired decode steps of the kill experiment below, the median increment is 9.42\,ms against the 9.72\,ms that the replay charges.
+
+\subsection{Killing the Primary under Load}
+Three A40s each hold the model. The primary prefills the last 128, 512 or 1,536 positions of a synthetic code input of 2,688, 5,632 or 8,320 positions. After 16, 64 or 192 outputs the coordinator kills the worker process, waits for the exit and sends the committed IDs to two receivers that run identical foreground streams. One receiver starts cold. The other has prepared since 125, 500 or 875\,ms after the first token, using only acknowledgments from before the kill. Eighteen combinations of context, cut and stream count are run twice with new text and swapped roles, and all 36 pairs continue with the same eight tokens as an uninterrupted run.
+
+The median pause, which includes the first-token wait, detection (median 220\,ms), dispatch and replay, falls from 1.811\,s cold to 0.701\,s warm (Figure~\ref{fig:live}b), and the time from the kill to the next token from 1.648 to 0.339\,s. The warm receiver meets the one-second deadline in 25 of 36 cases, the cold one in five, with 20 pairs won and none lost (95\% interval of the difference 33.3--77.8 points over the 18 shapes). Warm success follows condition C1 (Figure~\ref{fig:live}c): it is 20/20 when the acknowledged prefix covers the input, 5/12 with partial coverage and 0/4 without an acknowledgment. Preparation costs foreground speed before the kill: the median decode rate falls from 24.4 to 22.4 steps/s and the median p99 token gap rises from 38.5 to 53.2\,ms.
+
+\begin{table}[t]
+\centering
+\caption{Recovery over TCP after a process kill, 18 shapes per mode, on two A40s (one host) and two A10 cloud instances. Timely: correct continuations within one second. Medians of pause, kill to next token, decode rate and p99 token gap before the recovery. Green, blue: best, second per GPU type.}
+\label{tab:tcp}
+\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+GPUs & Mode & Timely & Pause (s) & Kill (s) & Steps/s & p99 (ms)\\
+\midrule
+A40 & Cold & 1/18 & 1.868 & 1.684 & \first{24.3} & \first{39}\\
+ & Separate & \first{13/18} & \first{0.696} & \second{0.407} & 20.0 & 236\\
+ & Mixed & \second{12/18} & \second{0.764} & \first{0.387} & \second{22.1} & \second{54}\\
+\addlinespace[2pt]
+A10 & Cold & 0/18 & 2.293 & 2.121 & \first{20.3} & \first{49}\\
+ & Separate & \first{12/18} & \first{0.686} & \first{0.212} & 15.0 & 342\\
+ & Mixed & \second{11/18} & \second{0.732} & \second{0.324} & \second{17.7} & \second{71}\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Mixed against separate preparation.}
+Table~\ref{tab:tcp} repeats 18 shapes with fresh text over TCP in all six mode orders. Both ways of preparing recover about equally often, 12 or 13 of 18 on A40s and 11 or 12 on A10s, against one and zero for cold recovery. They differ in what the foreground pays before the kill. Separate chunks hold the GPU while they run, and the median p99 gap of the foreground stream is 236\,ms on A40s and 342\,ms on A10s, against 54 and 71\,ms with mixed steps. On A40s mixing shortens the p99 gap in 17 of 18 cases, and on A10s it gains 4.3 steps/s (95\% interval $[2.7,6.1]$) and lowers the mean p99 gap by 249\,ms ($[200,290]$). With equal useful work, mixed steps of 124 positions save 1.26\,s per 3,968 positions over separate chunks of 128 ($[1.20,1.32]$).
+
+\subsection{A Live Controller on Three A40s}
+\label{sec:pilot}
+The third experiment lets the controller allocate. Three or five clients share three A40s, each call adds 512 positions, and we kill each worker in turn under \ld{} and \joint{} with and without mixed steps: 24 exits with 32 lost sessions. Mixing shortens the p99 token gap before the kill in all twelve pairs (medians 245 to 58\,ms).
+
+Without staged promotion, 20 of the 32 lost sessions continue with eight correct tokens and 8 resume within one second. In the four five-client exits where two lost sessions hold confirmed prefixes on the same receiver, the match admits one and releases the other, so one of two recovers on time. With the staging ledger both do, in all four exits and again in an independent repeat (2/2 four times). In total 24 of 32 sessions continue correctly and 12 resume on time, with a change of at most 0.89\,ms in the p99 gap before the kill. A clock replay of the same schedule does not show the gain (4 of 24 timely with and without staging), so the evidence for staged promotion is the device run.
+
+The pilot is a mechanism test with three GPUs and 32 losses. Its counts do not estimate pool-scale benefit, and shared receivers are rare in a large pool (Section~\ref{sec:method}). The three kinds of evidence stay apart: the replay counts sessions at pool scale under a timing model, the kill tests time single handoffs on devices, and the pilot shows the controller's decisions executing on real workers.
+
+\subsection{Correlated Loss of a Fault Domain}
+\label{sec:mesh}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/topology.pdf}
+\caption{Control-plane emulation in Docker: 4,096 logical nodes in 16 fault domains at 75\% occupancy. Stopping W0 of 16 workers, or W0, W16, W32 and W48 of 64, removes the same 256 nodes. Containers run control logic only.}
+\Description{On the left a ring of 16 fault domains, with arrows from domain zero to domains one, three and seven. On the right a coordinator behind a TCP bridge drives either 16 worker containers of 256 logical nodes or 64 containers of 64 nodes. Below, a chain of checks: 381 primaries lost, 14 with a standby, 13 with a slot, 11 that pass the timing check.}
+\label{fig:topology}
+\end{figure}
+An earlier control-plane test removes a whole fault domain at once (Figure~\ref{fig:topology}). Docker containers on one CPU host emulate 4,096 logical nodes in 16 domains. A standby lives one, three or seven nodes ahead of its primary, always in another domain, and the containers run the copy, slot and timing checks on recorded standby states, without inference. At 75\% primary occupancy, stopping domain~0 loses 381 primaries, of which 14 have a standby on a surviving node, 13 also find a slot and 11 pass a timing check that ignores input, transfer and contention. Over the 16 possible removals 228 losses pass, and none does at full occupancy with fixed slots, where no node has room for a copy. For domain~0, 16 and 64 worker containers give the same counts. The emulation follows the order of the conditions of Section~\ref{sec:chain} under correlated loss and measures no service time.
+\section{Related Work}
+\label{sec:related}
+\paragraph{Serving on revocable capacity.}
+SpotServe~\cite{spot} migrates model replicas within the grace period before a preemption, SkyServe~\cite{skyserve} spreads spare replicas over regions and clouds, and Cremes~\cite{cremes} recovers microservices within the grace period of spot instances. Harvest VMs~\cite{harvest} provide service-level objectives on capacity that the platform can reclaim, and Bamboo~\cite{bamboo} makes training on preemptible instances resilient by running redundant computation in pipeline bubbles. \ds{} also places redundant work in spare parts of the foreground computation, but it protects multi-turn inference state without any warning.
+
+\paragraph{Fault tolerance for LLM inference.}
+D\'ej\`aVu streams the KV cache to a replica~\cite{dejavu}, GhostServe and Concordia checkpoint inference state~\cite{ghost,concordia}, KevlarFlow restores serving after failures~\cite{kevlar}, and Llumnix migrates requests between instances~\cite{llumnix}. FT2 protects generation against soft errors~\cite{ft2}, and ResiHP and Belayer address failures in training~\cite{resihp,belayer}. Closest to us, LUMEN places KV checkpoints in host memory with the recovery load in mind and resumes from a completed prefix~\cite{lumen}, and Pallas starts rebuilding before a predicted handover~\cite{pallas}. These systems show that a copy of the state shortens recovery, and they evaluate the recovered request. \ds{} keeps the copy in the GPU memory of a worker that serves its own sessions, which raises two questions that they leave open: whether the copy is still there and admissible at the instant of loss, and what the recovered session costs the sessions it joins. Classic primary--backup replication dedicates the backup~\cite{remus}, which a shared pool cannot. We could not run LUMEN or Pallas in our executor, whose storage tiers and replay contracts differ, so our comparisons stay within one engine.
+
+\paragraph{KV state and interference.}
+PagedAttention manages KV memory in blocks~\cite{vllm}, and PKAS admits requests by the KV memory that their decode phase will need~\cite{pkas}. Sarathi-Serve mixes chunked prefill with decode steps~\cite{sarathi}, DistServe separates the two phases~\cite{distserve}, and STAR reschedules requests in the decode phase~\cite{star}. InferCept decides whether to keep the KV state of a request waiting for a tool~\cite{infercept}, Echo schedules online and offline work with cache priorities~\cite{echo}, and Omnia prefills speculatively for retrieval pipelines~\cite{omnia}. Mixed steps reuse the mechanism of Sarathi-Serve with committed tokens instead of a new prompt, and Eq.~\eqref{eq:fit} reserves memory for decode steps yet to come, which PKAS does by prediction. None of them treats state that expires: an intact prefix has no value once its receiver cannot admit the turn. Hedged requests~\cite{tail} also pay redundant work for latency, but a hedge is abandoned, while a standby prefix must be kept, sized and returned.
+\section{Discussion and Limitations}
+\label{sec:discussion}
+\paragraph{When to protect.}
+In the replayed stable range, especially 37.5--62.5% offered load, the conditions can be met, and standby work of two seconds or more per arrival reduces the primary all-cause endpoint. At 12.5% the exposure is too small for a strong per-load conclusion. Less work recovers calls without a measurable all-cause effect. Near saturation the calls still recover, but the work that prepares them delays arrivals by as much as the recoveries save. Under overload no budget and no variant helps, and admission control has to come first.
+
+\paragraph{Threats to validity.}
+Electric-vehicle charging sessions are a proxy for GPU revocation. The fault model is process-level worker revocation with a live coordinator and reachable network. The replay models contention with timing profiles that we validate per step and per recovery on devices, not at pool scale, for one model and one GPU type. The statistical unit is the date, and with 37 dates the intervals on all-cause counts are wide. Guest Return and the admission gate were designed after the frozen evaluation. The date split and the second task bank limit selection but do not replace an independent trace. Staged promotion is validated on three GPUs. Guest Return is validated only in replay, so its resource and latency behavior under a live controller remains open.
+
+\paragraph{Negative results.}
+We keep the results that go against \ds{}: no all-cause gain at 75\% and 100\% load, more sessions with a late feasible call under overload on the second bank, a remaining excess over separate standby at 75\% on the confirmation dates, no reliable difference between the placements, a borderline interval at 62.5\% under the cap, an unexplained increase in $D$ for Guest Return in one stable-load cell, and a deployment rule that no controller passed.
+
+\paragraph{Claim boundary.}
+The evidence supports a mechanism and a replay-level operating boundary. It does not support a claim of broad superiority over host-memory checkpointing, a guarantee for machine or network failures, or a hardware-validated pool-scale benefit from Guest Return.
+
+\section{Conclusion}
+A standby copy in a shared GPU pool is an option that expires. It reaches the user only if it is finished, resident, admissible and deep enough when the loss occurs, and the pool only if the place it borrows is returned. \ds{} turns these five conditions into a controller and a set of measurable failure modes. In the replayed stable-load regime it resumes 45--71\% of interrupted generations in time, depending on the standby budget, and lowers loss-affected and pooled all-cause lateness. The device experiments validate mixed execution, prepared-prefix recovery and a local staged handoff. Guest Return remains replay-validated, and the load and budget sweeps show where standby computation stops paying.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}

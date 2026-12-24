@@ -1,0 +1,44 @@
+{
+  "primary": "keep_joint_marg",
+  "why": "Across development runs, keep beats 60% on both loads. It trades 2 window and 5 drain misses vs greedy placement at high load for 5 fewer D. No observed development run satisfies the full gate. Verify the trade rather than design for the reused panel.",
+  "alternate": "alone_joint_marg is a diagnostic of expected vulnerability, not eligible to replace the candidate on this bank.",
+  "panels": [
+    "proof",
+    "repeatProof"
+  ],
+  "tiers": [
+    4,
+    8
+  ],
+  "arms": [
+    "keep_joint_marg",
+    "both_load_marg",
+    "solid_joint_marg",
+    "menu_joint_marg",
+    "price_load_marg",
+    "alone_joint_marg",
+    "pair_load_marg",
+    "jointsolid_joint_marg",
+    "jointmenu_joint_marg",
+    "keep_joint_gross",
+    "both_load_gross"
+  ],
+  "budget": "20% memory. Identical work, log, admission and promotion caps. Show separate conservative gross sensitivity.",
+  "pairs": [
+    "old/hazard",
+    "old/shadow",
+    "old/lease_joint_marg",
+    "old/solid_joint_marg",
+    "old/menu_joint_marg",
+    "old/price_load_marg",
+    "both_load_marg",
+    "solid_joint_marg",
+    "menu_joint_marg",
+    "price_load_marg",
+    "pair_load_marg",
+    "jointsolid_joint_marg",
+    "jointmenu_joint_marg"
+  ],
+  "criterion": "Each cohort and load separately, recovery >60%, compare generation paired day 99% lower >0 against all listed same-engine alternatives, A and A_drain no larger. Require improvements even over the matched placement-off policy. Report direct observations separately from interval evidence. No changes on seeing the repeat results. Two task banks, same calendar.",
+  "source": "653204486fbf536d8df7ec78468ceb2eb46189e213895b35deb616a2ac3811f6"
+}

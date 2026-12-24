@@ -1,0 +1,98 @@
+{
+  "previous": {
+    "16": {
+      "archive": "scale01",
+      "sha": "8480768a0bdf7fc7c370d8d7cf93b7f1187c8571563f5c503de6cb1422513a3f",
+      "fault": {
+        "size": 4096,
+        "occupancy": 75,
+        "shard": 0,
+        "hosts": 256,
+        "lost": 381,
+        "from_survivors": [
+          14,
+          1,
+          11,
+          13,
+          11
+        ],
+        "ack": 4,
+        "packet": 589824,
+        "discarded": 294912,
+        "sha256": "e42e61234d6ed9943355d42b5730181a885fda6a8b394cd70b5d1a324c4f9574",
+        "old_write_rejected": true,
+        "restarted": true,
+        "killed": 137
+      },
+      "stopped": [
+        0
+      ]
+    },
+    "64": {
+      "archive": "scale64",
+      "sha": "3fd47e530310add54e5345306eec0ee717f5d69144ebb1fa48d7f0217158b567",
+      "fault": {
+        "workers": 64,
+        "kill_count": 4,
+        "size": 4096,
+        "occupancy": 75,
+        "shard": 0,
+        "hosts": 256,
+        "lost": 381,
+        "from_survivors": [
+          14,
+          1,
+          11,
+          13,
+          11
+        ],
+        "ack": 4,
+        "packet": 589824,
+        "discarded": 294912,
+        "sha256": "e42e61234d6ed9943355d42b5730181a885fda6a8b394cd70b5d1a324c4f9574",
+        "old_write_rejected": true,
+        "restarted": true,
+        "killed": 137
+      },
+      "stopped": [
+        0,
+        16,
+        32,
+        48
+      ]
+    }
+  },
+  "current": {
+    "75": {
+      "accepted": 342,
+      "calls": 6144,
+      "empty": 5752,
+      "expired": 62,
+      "fits_and_slot": 228,
+      "fits_floor": 230,
+      "floor_slot0": 11,
+      "local_denied": 50,
+      "lost0": 381,
+      "peak": 25486,
+      "protected0": 14,
+      "slot0": 13,
+      "slots": 338,
+      "stored": 1614994
+    },
+    "100": {
+      "calls": 8192,
+      "empty": 7670,
+      "expired": 0,
+      "fits_and_slot": 0,
+      "fits_floor": 0,
+      "floor_slot0": 0,
+      "local_denied": 522,
+      "lost0": 512,
+      "peak": 25024,
+      "protected0": 0,
+      "slot0": 0,
+      "slots": 0,
+      "stored": 0
+    }
+  }
+}

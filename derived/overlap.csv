@@ -1,0 +1,13 @@
+arm,ref,k,common,win,lose,unique_left,unique_right,added_A,avoided_A
+both_load_marg,lease_joint_marg,4,131,3,6,336,344,149,382
+both_load_marg,lease_joint_marg,8,109,10,9,826,842,1316,1871
+keep_joint_gross,both_load_gross,4,133,5,1,341,323,184,168
+keep_joint_gross,both_load_gross,8,95,5,4,839,831,1445,1490
+keep_joint_marg,both_load_marg,4,126,5,11,336,341,154,166
+keep_joint_marg,both_load_marg,8,97,8,8,862,838,1516,1487
+keep_joint_marg,jointmenu_joint_marg,4,89,14,3,373,398,161,157
+keep_joint_marg,jointmenu_joint_marg,8,90,19,6,869,853,1445,1477
+keep_joint_marg,jointsolid_joint_marg,4,81,10,0,381,410,168,152
+keep_joint_marg,jointsolid_joint_marg,8,94,16,10,865,836,1516,1463
+keep_joint_marg,lease_joint_marg,4,118,4,6,344,357,135,380
+keep_joint_marg,lease_joint_marg,8,104,8,7,855,847,1345,1871

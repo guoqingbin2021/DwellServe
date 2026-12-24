@@ -1,0 +1,97 @@
+{
+  "purpose": "Feasibility first. Local development over the old 350 site-days. No new claims about hardware. Original 1s TTFT+stall, A40-calibrated 8B, original turn lengths, drain & notification timing. No cloud.",
+  "loads": [
+    1,
+    2,
+    3,
+    4,
+    6,
+    8
+  ],
+  "denom": 8,
+  "subset": "Uniform deterministic nested by SHA256('cap27|seed|original_index'), round nearest, keep ordering. No exclusion. Reuse original full load as hard stress.",
+  "capacity": "No backup or failures. Constant fleet with floor or ceil time-mean active nodes in scoring hour. Full original arrival/drain clocks. Main floor. Across ALL 350 choose largest contiguous grid through which each step satisfies <=5% sessions waiting >1s for admission, <=2% of all turns miss 1s despite isolated input <=1s, all complete. Otherwise no such operating point, test 1/8 as diagnostic only. Engineering screen, not business SLA. Show each site.",
+  "panel": "First 12/site by ascending SHA256('resource27|site|day'). At selected load restored original churn. No exclusions. Independent one-factor sweeps around original, plus joint high. Review every setting even if unfavorable. Original at full load kept.",
+  "grid": {
+    "base": [
+      20,
+      12,
+      100,
+      1,
+      1
+    ],
+    "m10": [
+      10,
+      12,
+      100,
+      1,
+      1
+    ],
+    "m30": [
+      30,
+      12,
+      100,
+      1,
+      1
+    ],
+    "c06": [
+      20,
+      6,
+      100,
+      1,
+      1
+    ],
+    "c18": [
+      20,
+      18,
+      100,
+      1,
+      1
+    ],
+    "b50": [
+      20,
+      12,
+      50,
+      1,
+      1
+    ],
+    "b200": [
+      20,
+      12,
+      200,
+      1,
+      1
+    ],
+    "gpu4": [
+      20,
+      12,
+      100,
+      4,
+      1
+    ],
+    "wire4": [
+      20,
+      12,
+      100,
+      1,
+      4
+    ],
+    "both4": [
+      20,
+      12,
+      100,
+      4,
+      4
+    ],
+    "high": [
+      30,
+      18,
+      200,
+      4,
+      4
+    ]
+  },
+  "units": "memory %, 30s work %, Mbps/link, per-arrival GPU credit multiplier, per-arrival wire multiplier. 4x checks substantial credit pressure. Within a cell all methods same ceiling. Counts, D/A, timing, interference, actual use.",
+  "offline": "Full daily event schedules with real exits. Reference online, backup off, original future-aware full and partial input, offline restricted joint search for primary, beneficiary, receiver and depth. Only executable day schedules counted. State search scope and certificates. Report conditional upper bounds and trivial unrestricted bound if no proof. No per-event splicing.",
+  "gate": "Developmental target T >=70% in an executable portfolio over the entire panel, pooled >=70%, D, A and total wait no higher than recorded online comparator in aggregate, at least 50 losses. 80% stretch. Also report unconstrained and same-day guarded. Only proceed to developing an online rule if demonstrated, then require new tasks/seeds for any confirmation. No redefinition of SLO."
+}

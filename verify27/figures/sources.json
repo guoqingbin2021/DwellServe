@@ -1,0 +1,39 @@
+[
+ {
+  "panel": "loads",
+  "inches": [
+   11.5,
+   3.55
+  ],
+  "dpi_png": 260,
+  "matplotlib": "3.8.4",
+  "source": {
+   "intervals": "e15c818745ca86b137b730461226751f9bb729578c2ba046479a9806a0387dbc"
+  }
+ },
+ {
+  "panel": "widths",
+  "inches": [
+   11.5,
+   3.55
+  ],
+  "dpi_png": 260,
+  "matplotlib": "3.8.4",
+  "source": {
+   "steady": "68c1e686ea417468ef8efe2b12bc0afc4939f7cf6ee953316082b1b70f018321",
+   "width": "49f75f01ce1ce513b4f84ad20a8dcd8bcce5d4efd6349cd612d7a53be650187b"
+  }
+ },
+ {
+  "panel": "controller",
+  "inches": [
+   11.5,
+   3.55
+  ],
+  "dpi_png": 260,
+  "matplotlib": "3.8.4",
+  "source": {
+   "controller": "468b8df089b360ec16481ef4bcb8def3a1ad46698f61b8ce46c76819de7793dc"
+  }
+ }
+]

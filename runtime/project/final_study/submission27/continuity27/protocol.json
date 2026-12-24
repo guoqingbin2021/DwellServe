@@ -1,0 +1,36 @@
+{
+  "modes": {
+    "candidate": "recent_fit_chain_roll_burst",
+    "previous": "meter",
+    "refreshed": "recent",
+    "shared": "recent_burst",
+    "legacy": "locked",
+    "fixed": "recent_fit_chain_roll_burst_fixed",
+    "moment": "recent_fit_chain_roll_burst_moment",
+    "nolend": "recent_fit_chain_roll_burst_nolend",
+    "off": "recent_fit_chain_roll_burst_off",
+    "noroll": "recent_fit_chain_burst",
+    "nofit": "recent_chain_roll_burst",
+    "single": "recent_fit_chain_roll",
+    "ungated": "recent_fit_roll_burst"
+  },
+  "arms": [
+    "candidate",
+    "previous",
+    "refreshed",
+    "shared",
+    "legacy",
+    "fixed",
+    "moment",
+    "nolend",
+    "off",
+    "noroll",
+    "nofit",
+    "single",
+    "ungated"
+  ],
+  "test": "350 preassigned site-days repeated with 1024 disjoint issues and fresh arrival/notice seeds. No new site/date/hardware claims. No retuning on this validation.",
+  "primary": "candidate vs previous (recovery_design pool.filter). Also compare against refreshed predictor, refreshed predictor with new admission, original fixed-claim architecture and same capabilities with alternative selection rules. All pairwise effects of the candidate vs controls and single-component ablations are reported.",
+  "controls": "Identical arrivals, service and notification trace within each pair. m20, 26000 positions, 12%, 100 Mbps per hop, two hops, 3068456 GPU microseconds and 96561068 bytes of preparation credit per arrival. Mandatory recovery counted separately. SLO 1 second. No early stopping. Same per-turn maximum and sequential restore.",
+  "outcomes": "T (mean fraction per disruptive departure, points), D and A per 10000 sessions. Two-sided 95% paired calendar-day cluster bootstrap, 30000 draws, seed 271027. All candidate-minus-control differences simultaneous across all policies x 3 metrics. Week sensitivity and through-drain sensitivity. Secondary family of contrasts for network, GPU hours, waits, late calls through drain, generation and simultaneous-loss success. Report any tradeoffs even when primary outcomes improve. No global claim based solely on an ablation or a subgroup."
+}

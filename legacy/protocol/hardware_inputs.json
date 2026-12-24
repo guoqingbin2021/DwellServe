@@ -1,0 +1,375 @@
+{
+  "note": "The two-host synthetic input uses the recorded epoch. The two-process seed is a base per length and repetition, session i uses base + i.",
+  "order_seed": 88271,
+  "slot_history": {
+    "base_seed": 513731,
+    "lengths": [
+      1024,
+      4096,
+      8192
+    ],
+    "rule": "base_seed + index of input length. The five passes reuse the same inputs."
+  },
+  "two_host": [
+    {
+      "epoch": 701001,
+      "i": 0,
+      "m": 1536,
+      "order": [
+        "replay8",
+        "previous",
+        "guard",
+        "retain4",
+        "full",
+        "cold"
+      ],
+      "q": 4096,
+      "rep": 0
+    },
+    {
+      "epoch": 701002,
+      "i": 1,
+      "m": 1536,
+      "order": [
+        "replay8",
+        "full",
+        "cold",
+        "previous",
+        "guard",
+        "retain4"
+      ],
+      "q": 4096,
+      "rep": 2
+    },
+    {
+      "epoch": 701003,
+      "i": 2,
+      "m": 1536,
+      "order": [
+        "replay8",
+        "retain4",
+        "guard",
+        "previous",
+        "full",
+        "cold"
+      ],
+      "q": 4096,
+      "rep": 1
+    },
+    {
+      "epoch": 701004,
+      "i": 3,
+      "m": 1536,
+      "order": [
+        "guard",
+        "previous",
+        "retain4",
+        "replay8",
+        "cold",
+        "full"
+      ],
+      "q": 10240,
+      "rep": 1
+    },
+    {
+      "epoch": 701005,
+      "i": 4,
+      "m": 1536,
+      "order": [
+        "retain4",
+        "cold",
+        "guard",
+        "replay8",
+        "previous",
+        "full"
+      ],
+      "q": 1024,
+      "rep": 2
+    },
+    {
+      "epoch": 701006,
+      "i": 5,
+      "m": 512,
+      "order": [
+        "full",
+        "replay8",
+        "guard",
+        "retain4",
+        "cold",
+        "previous"
+      ],
+      "q": 4096,
+      "rep": 0
+    },
+    {
+      "epoch": 701007,
+      "i": 6,
+      "m": 512,
+      "order": [
+        "full",
+        "previous",
+        "guard",
+        "replay8",
+        "retain4",
+        "cold"
+      ],
+      "q": 4096,
+      "rep": 2
+    },
+    {
+      "epoch": 701008,
+      "i": 7,
+      "m": 512,
+      "order": [
+        "guard",
+        "retain4",
+        "cold",
+        "replay8",
+        "full",
+        "previous"
+      ],
+      "q": 10240,
+      "rep": 0
+    },
+    {
+      "epoch": 701009,
+      "i": 8,
+      "m": 1536,
+      "order": [
+        "guard",
+        "retain4",
+        "cold",
+        "previous",
+        "full",
+        "replay8"
+      ],
+      "q": 8192,
+      "rep": 1
+    },
+    {
+      "epoch": 701010,
+      "i": 9,
+      "m": 1536,
+      "order": [
+        "full",
+        "replay8",
+        "guard",
+        "retain4",
+        "cold",
+        "previous"
+      ],
+      "q": 8192,
+      "rep": 0
+    },
+    {
+      "epoch": 701011,
+      "i": 10,
+      "m": 1536,
+      "order": [
+        "guard",
+        "replay8",
+        "full",
+        "retain4",
+        "cold",
+        "previous"
+      ],
+      "q": 1024,
+      "rep": 1
+    },
+    {
+      "epoch": 701012,
+      "i": 11,
+      "m": 512,
+      "order": [
+        "full",
+        "retain4",
+        "guard",
+        "cold",
+        "replay8",
+        "previous"
+      ],
+      "q": 10240,
+      "rep": 1
+    },
+    {
+      "epoch": 701013,
+      "i": 12,
+      "m": 512,
+      "order": [
+        "cold",
+        "previous",
+        "full",
+        "guard",
+        "replay8",
+        "retain4"
+      ],
+      "q": 8192,
+      "rep": 1
+    },
+    {
+      "epoch": 701014,
+      "i": 13,
+      "m": 1536,
+      "order": [
+        "replay8",
+        "cold",
+        "full",
+        "previous",
+        "retain4",
+        "guard"
+      ],
+      "q": 10240,
+      "rep": 0
+    },
+    {
+      "epoch": 701015,
+      "i": 14,
+      "m": 1536,
+      "order": [
+        "cold",
+        "retain4",
+        "replay8",
+        "previous",
+        "guard",
+        "full"
+      ],
+      "q": 8192,
+      "rep": 2
+    },
+    {
+      "epoch": 701016,
+      "i": 15,
+      "m": 512,
+      "order": [
+        "guard",
+        "retain4",
+        "full",
+        "replay8",
+        "previous",
+        "cold"
+      ],
+      "q": 8192,
+      "rep": 0
+    },
+    {
+      "epoch": 701017,
+      "i": 16,
+      "m": 512,
+      "order": [
+        "previous",
+        "full",
+        "retain4",
+        "replay8",
+        "cold",
+        "guard"
+      ],
+      "q": 1024,
+      "rep": 0
+    },
+    {
+      "epoch": 701018,
+      "i": 17,
+      "m": 512,
+      "order": [
+        "previous",
+        "full",
+        "cold",
+        "retain4",
+        "replay8",
+        "guard"
+      ],
+      "q": 4096,
+      "rep": 1
+    },
+    {
+      "epoch": 701019,
+      "i": 18,
+      "m": 512,
+      "order": [
+        "guard",
+        "previous",
+        "full",
+        "retain4",
+        "replay8",
+        "cold"
+      ],
+      "q": 10240,
+      "rep": 2
+    },
+    {
+      "epoch": 701020,
+      "i": 19,
+      "m": 1536,
+      "order": [
+        "full",
+        "guard",
+        "replay8",
+        "previous",
+        "cold",
+        "retain4"
+      ],
+      "q": 10240,
+      "rep": 2
+    },
+    {
+      "epoch": 701021,
+      "i": 20,
+      "m": 512,
+      "order": [
+        "previous",
+        "full",
+        "replay8",
+        "retain4",
+        "cold",
+        "guard"
+      ],
+      "q": 1024,
+      "rep": 1
+    },
+    {
+      "epoch": 701022,
+      "i": 21,
+      "m": 1536,
+      "order": [
+        "previous",
+        "retain4",
+        "replay8",
+        "guard",
+        "full",
+        "cold"
+      ],
+      "q": 1024,
+      "rep": 0
+    },
+    {
+      "epoch": 701023,
+      "i": 22,
+      "m": 512,
+      "order": [
+        "retain4",
+        "replay8",
+        "previous",
+        "guard",
+        "full",
+        "cold"
+      ],
+      "q": 1024,
+      "rep": 2
+    },
+    {
+      "epoch": 701024,
+      "i": 23,
+      "m": 512,
+      "order": [
+        "retain4",
+        "previous",
+        "full",
+        "replay8",
+        "guard",
+        "cold"
+      ],
+      "q": 8192,
+      "rep": 2
+    }
+  ]
+}

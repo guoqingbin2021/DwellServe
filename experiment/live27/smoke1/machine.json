@@ -1,0 +1,1 @@
+{"cards":[{"bank":26000,"bytes":20242605056,"cuda":"12.1","device":1,"gpu":"NVIDIA A40","pytorch":"2.5.1+cu121"},{"bank":26000,"bytes":20242605056,"cuda":"12.1","device":2,"gpu":"NVIDIA A40","pytorch":"2.5.1+cu121"}],"os":"Windows-11-10.0.26300-SP0","python":"3.12.4","tag":"smoke","tokenizer":"aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"}

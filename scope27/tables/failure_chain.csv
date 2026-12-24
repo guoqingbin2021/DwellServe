@@ -1,0 +1,5 @@
+policy,k,missing,no_slack,timely,with_ack,released,live,space,time,storage
+Joint,4,58,33,349,22,23,22,10,4,3
+Joint,8,343,96,443,77,240,235,99,60,28
+Load,4,70,33,333,31,27,23,10,2,2
+Load,8,326,93,421,95,212,207,91,48,36

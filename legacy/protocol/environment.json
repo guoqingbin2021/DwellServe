@@ -1,0 +1,60 @@
+{
+  "device_probes": {
+    "attention": "SDPA",
+    "decode": "greedy",
+    "dtype": "BF16",
+    "hardware": [
+      "NVIDIA A40",
+      "NVIDIA L20"
+    ],
+    "layers": 36,
+    "model": "Qwen3-8B",
+    "note": "The separate L20 environment record below cannot establish the driver on both historical network hosts.",
+    "torch": "2.5.1+cu121",
+    "transformers": "4.53.3"
+  },
+  "docker": {
+    "coordinators": 1,
+    "engine": "29.10.2",
+    "note": "Host configuration for the recorded 16-worker control check. CPU only. Logical nodes are simulated.",
+    "python": "3.12.16",
+    "ram_mib": 7168,
+    "vcpu": 4,
+    "workers": 16
+  },
+  "local_inventory": {
+    "a40_memory_mib": [
+      46068,
+      49140,
+      49140,
+      49140
+    ],
+    "cpu": "Intel Xeon Platinum 8458P",
+    "driver": "539.19",
+    "note": "Visible host inventory during evidence preparation, not a per-run measurement or proof of simultaneous use.",
+    "os": "Windows 11 Enterprise 10.0.26300",
+    "ram_visible_kib": 134212644,
+    "visible_logical_processors": 32
+  },
+  "replay": {
+    "background_percent": 12,
+    "chunk": 1024,
+    "context": 12000,
+    "hop_mbps": 100,
+    "margin": 512,
+    "matplotlib": "3.8.4",
+    "model": "Qwen3-8B service profile",
+    "node": 26000,
+    "numpy": "1.26.4",
+    "period_s": 1,
+    "primary": 12512,
+    "python": "3.12.4",
+    "replay_ms": 76.75515,
+    "standby_percent": 20
+  },
+  "separate_l20_record": {
+    "driver": "580.126.09",
+    "reported_mib": 46068,
+    "source": "Archived hardware probe environment inventory"
+  }
+}

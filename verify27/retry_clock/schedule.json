@@ -1,0 +1,96 @@
+{
+ "affected": [
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23
+ ],
+ "deadline": 1,
+ "jobs": [
+  {
+   "arm": "Joint-off",
+   "case": 3,
+   "clients": 5,
+   "failed": 0
+  },
+  {
+   "arm": "Joint",
+   "case": 3,
+   "clients": 5,
+   "failed": 0
+  },
+  {
+   "arm": "Load-off",
+   "case": 3,
+   "clients": 5,
+   "failed": 0
+  },
+  {
+   "arm": "Load",
+   "case": 3,
+   "clients": 5,
+   "failed": 0
+  },
+  {
+   "arm": "Joint",
+   "case": 4,
+   "clients": 5,
+   "failed": 1
+  },
+  {
+   "arm": "Load-off",
+   "case": 4,
+   "clients": 5,
+   "failed": 1
+  },
+  {
+   "arm": "Load",
+   "case": 4,
+   "clients": 5,
+   "failed": 1
+  },
+  {
+   "arm": "Joint-off",
+   "case": 4,
+   "clients": 5,
+   "failed": 1
+  },
+  {
+   "arm": "Load-off",
+   "case": 5,
+   "clients": 5,
+   "failed": 2
+  },
+  {
+   "arm": "Load",
+   "case": 5,
+   "clients": 5,
+   "failed": 2
+  },
+  {
+   "arm": "Joint-off",
+   "case": 5,
+   "clients": 5,
+   "failed": 2
+  },
+  {
+   "arm": "Joint",
+   "case": 5,
+   "clients": 5,
+   "failed": 2
+  }
+ ],
+ "lock": "7e541eb5c285c169bd2fb1bbb93f97bfc0c7df28b2e8e843c46b3937bf88e4d6",
+ "platform": "clock",
+ "reason": "The 12 five-client observations all left a recovery in the admission queue without a periodic retry. The first 12 never queue a recovery.",
+ "repair": "d2acb6acb290ad013616856f422958f183ef4a91f975d5c886076767623405ff",
+ "seconds": 5
+}

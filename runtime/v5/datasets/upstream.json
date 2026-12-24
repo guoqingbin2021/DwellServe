@@ -1,0 +1,37 @@
+[
+ {
+  "url": "https://raw.githubusercontent.com/krishna2prakash/ev-charging-optimization/3cfce697d6ed82b6e48987bc3202050e82d5bf4e/data/raw/caltech_sessions.json",
+  "file": "caltech.json",
+  "sha256": "e5cbdd786e088e20b2efeb276541150c495c3809078f6f16d472d5c39687d95d"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/krishna2prakash/ev-charging-optimization/3cfce697d6ed82b6e48987bc3202050e82d5bf4e/data/raw/jpl_sessions.json",
+  "file": "jpl.json",
+  "sha256": "e22174fb93d7cea0ea1ec2849ed854216abee502fa8ade3e862252d13db66f2f"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/Hsword/SpotServe/832b29f722df14158b26459b5ce2a0e2e4a5b7c4/elastic-switch/global_server/KMmatcher.py",
+  "file": "km.py",
+  "sha256": "02c0ed65ccbda86b74c39c0d68fe2f312dffe44c2b11991c8c38969c83a6e9ab"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/Hsword/SpotServe/832b29f722df14158b26459b5ce2a0e2e4a5b7c4/elastic-switch/global_server/HotSwitch.py",
+  "file": "hotswitch.py",
+  "sha256": "e13992d412e59bcc85463fd2b56e113bae226c139109e8ec6e078ff72680d807"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/MachineLearningSystem/OSDI24-llumnix/10810bcfd7d0d8161bdaa932a2552b852213fcda/llumnix/global_scheduler/dispatch_policy.py",
+  "file": "dispatch.py",
+  "sha256": "6c37f34e10ad83fedbb97445f481f77efc194b47ebf29ec68b7d851147f3052a"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/MachineLearningSystem/OSDI24-llumnix/10810bcfd7d0d8161bdaa932a2552b852213fcda/llumnix/instance_info.py",
+  "file": "info.py",
+  "sha256": "a070f5ce94f497c99becd27bb81bf244f5f150f701992d88dbe416cc5e79302f"
+ },
+ {
+  "url": "https://raw.githubusercontent.com/sgl-project/sglang/9a00e6f453e764c0b286e2a62f652a1202c0bf9c/python/sglang/srt/managers/schedule_policy.py",
+  "file": "sgl.py",
+  "sha256": "ccf939526e7e13ae69d1c2d9fd9c020a4ec33bc744ea9589017f7f4b27cf52fc"
+ }
+]

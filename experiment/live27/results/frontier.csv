@@ -1,0 +1,5 @@
+policy,k,events,timely,needed_for_above60,total_miss,insufficient,existing,missing,never,pending,not_on_card,primary_again,removed,receiver_available,no_space,physical_only,prior_ack_and_physical,no_queue_model,no_extra_eviction,upper_existing_only_pct,shortfall,same_turn,median_drop_s,distinct_keys
+Joint,4,462,349,0,113,33,22,58,33,1,24,1,23,22,12,10,10,4,3,77.705627706,0,5,45.11043518,23
+Joint,8,959,443,133,516,96,77,343,93,5,245,2,243,238,137,101,99,60,28,56.725755996,32,97,30,241
+Load,4,467,333,0,134,33,31,70,41,1,28,1,27,23,13,10,10,2,2,73.447537473,0,12,29,26
+Load,8,935,421,141,514,93,95,326,104,6,216,1,215,210,117,93,91,48,36,54.973262032,48,76,33,210

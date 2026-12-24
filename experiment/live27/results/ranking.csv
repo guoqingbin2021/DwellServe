@@ -1,0 +1,7 @@
+sample,model,n,predicted_faster,observed_faster,predicted_timely,actual_timely,predicted_cold,actual_cold,confirmed_mae,confirmed_match
+both,raw,36,32,35,22,25,0,5,99.333333333,25
+both,fit,36,32,35,24,25,4,5,27.555555556,29
+cal,raw,18,16,18,11,13,0,3,92.444444444,13
+cal,fit,18,16,18,12,13,2,3,13.777777778,16
+test,raw,18,16,17,11,12,0,2,106.22222222,12
+test,fit,18,16,17,12,12,2,2,41.333333333,13

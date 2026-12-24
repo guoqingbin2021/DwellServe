@@ -1,0 +1,5 @@
+policy,k,missing_after_payment,taken_over,previous_known,same_turn,surviving,physical,physical_acked,no_extra_eviction,solo_estimate,optimistic_queued_zero,no_eviction_service,seconds_since_release,previous_len,spent_us
+Joint,4,24,1,23,5,22,10,10,9,5,4,3,45.11043518,5056,17862551
+Joint,8,245,2,240,97,238,101,99,58,65,60,28,30,4864,344462073
+Load,4,28,1,27,12,23,10,10,9,3,2,2,29,6208,29928057
+Load,8,216,1,212,76,210,93,91,70,56,48,36,33,4864,303318023
